@@ -18,6 +18,14 @@ city, otherwise (3) in the driver dome (city 0).
     so the client put the car back where the tutorial ended. **Here a character in the tutorial
     gate (state <= 1) is put at Station 1 of Moon Palace** (Icon_Moonpalace_Client.tdf "Station 1",
     where the 2008 server put characters coming from the driver dome), state 2, and that is saved.
+    **2016, first city entry after the Driver Dome tutorial:** the client stays in the dome with
+    state 3 and never sends the tutorial-gate 0x314 the 2011 route relies on. Its apprentice
+    completion leaves LASTAREA = -1 (apprentice.complete_in_db); the first 0x314 with a chosen gate
+    (byte 0) then answers the gate-0 tutorial (city 1, channel -1, a TUTORIAL_STARTS point, state 0)
+    and saves state 1. The client loads the tutorial gate and plays Director Green's start message
+    (StartMent_Client.tdf); its next 0x314, from the gate, takes the station 1 branch below. The
+    2016 client saves state 3 in a city too (0xa2), so the login route uses LASTAREA >= 0 to tell a
+    city save from the dome.
 0xc80 CityLeaveCheck (2011; u32 city, char[255] arrival post, char[255] post to face, e.g. 3 "post_4rd_00506"
     "post_4rd_00505": driving into another city) -> 0xc81 CityLeaveCheckAck (u32 result 1, then the same 514
     bytes; client 0x519310: looks both posts up in that city, puts the car at the first facing the second and goes
@@ -33,6 +41,7 @@ from ...handlers import on
 from ...protocol import C2S
 from ...wire import Frame
 from .. import context
+from ..version import is_2016
 from .login import SVC, send
 
 # BS (Cmd_FirstPosition): the 10 starts in the tutorial gate (x, y, z, heading), from ZoneServer.exe
@@ -64,6 +73,18 @@ def station(city, n=1):
     return (x, y, z, 0.0)
 
 
+def city_intro_pending(p):
+    """2016: the Driver Dome tutorial is over but no city has been entered yet.
+
+    apprentice.complete_in_db leaves LASTAREA = -1 for that (2016 keeps the character in the dome,
+    state 3). A later city save (0xa2) writes the channel, so LASTAREA >= 0 means the city was seen.
+    2011 starts its intro from FirstPosition's state 0 instead and is not affected."""
+    if not is_2016() or p.char.pos_state != DRIVER_DOME or p.char.last_area >= 0:
+        return False
+    from .apprentice import training_car
+    return not training_car(getattr(p, 'car', None))
+
+
 @on(SVC, C2S, 0x30e)
 async def first_position(session, frame):
     p = session.state.get('player')
@@ -76,7 +97,15 @@ async def first_position(session, frame):
         # gate; the emulator sent 1 from the start and the message never came (user, 2026-10-15)
         c.city, c.pos = TUTORIAL_CITY, random.choice(TUTORIAL_STARTS)
         ack = position_ack(TUTORIAL_CITY, TUTORIAL_CHANNEL, c.pos, c.pos_state)
-    elif c.pos_state == IN_CITY:
+    elif c.pos_state == IN_CITY or (is_2016() and c.pos_state == DRIVER_DOME
+                                    and c.city and c.last_area >= 0):
+        # 2016 saves state 3 in a city (0xa2; see the docstring), so a login after a city session must
+        # come back there instead of being sent to the dome. LASTAREA -1 (the actual dome state) stays
+        # on the city 0 route below until the gate-0 tutorial runs.
+        if not any(c.pos[:3]):                   # no saved city position yet: the first city location
+            city = c.city if c.city in context.data.stations else 1      # Station 1
+            c.pos = station(city)                # (Icon_Moonpalace_Client.tdf)
+            await save(c)
         ack = position_ack(c.city or 1, random.randrange(CHANNELS), c.pos, c.pos_state)
     else:
         ack = position_ack(0, c.last_area, (0.0,) * 4, c.pos_state)
@@ -90,16 +119,26 @@ async def my_city_position(session, frame):
         return
     c = p.char
     channel, = struct.unpack_from('<i', frame.payload)
+    # the 2011 byte after the channel: 1 = the client is about to show the gate dialog (going to the
+    # city), 0 = the gate was chosen there; echoed in 0x30f so the dialog stays until a gate is picked
+    # (we sent 0 always and the client went straight to Gate 1: user, 2026-10-13)
+    select_gate = frame.payload[4] if len(frame.payload) > 4 else 0
     if c.pos_state <= TUTORIAL:
         c.city, c.pos, c.pos_state, c.last_area = TUTORIAL_CITY, station(TUTORIAL_CITY), IN_CITY, channel
         session.log.note(f'{c.name!r} leaves the tutorial gate: Station 1 {c.pos[:3]}')
         await save(c)
         from . import licenses                      # the license system starts now (login.TUTORIAL_FLAGS): Rookie
         await licenses.start(session, p)
-    # the 2011 byte after the channel: 1 = the client is about to show the gate dialog (going to the
-    # city), 0 = the gate was chosen there; echoed in 0x30f so the dialog stays until a gate is picked
-    # (we sent 0 always and the client went straight to Gate 1: user, 2026-10-13)
-    select_gate = frame.payload[4] if len(frame.payload) > 4 else 0
+    elif city_intro_pending(p) and not select_gate:
+        # 2016: the first city after the Driver Dome tutorial goes to the gate-0 tutorial first, with
+        # state 0 so the client plays StartMent_Client.tdf (Director Green's city introduction), exactly
+        # as a new character's FirstPosition does. The gate's own 0x314 then takes the Station 1 branch.
+        c.city, c.pos = TUTORIAL_CITY, random.choice(TUTORIAL_STARTS)
+        c.pos_state, c.last_area = TUTORIAL, channel
+        await save(c)
+        session.log.note(f'{c.name!r} first city entry: gate 0 tutorial at {c.pos[:3]}')
+        send(session, position_ack(TUTORIAL_CITY, TUTORIAL_CHANNEL, c.pos, NEW, 0))
+        return
     session.log.note(f'city position: channel {channel}, gate dialog {select_gate}')
     send(session, position_ack(c.city or 1, channel, c.pos, c.pos_state, select_gate))
 

@@ -51,6 +51,14 @@ def ack(frame):
     return struct.unpack_from('<ii4fi', frame.payload)
 
 
+def ack_full(frame):
+    return struct.unpack_from('<ii4fiB', frame.payload)
+
+
+def tutorial_position(pos):
+    return (pytest_round(pos[0]), pytest_round(pos[1]), pytest_round(pos[2]))
+
+
 @unittest.skipUnless(os.path.exists('server_data/tables/Icon_Moonpalace_Client.tdf'), 'needs server_data/tables (tools.sync_data)')
 class PositionTest(unittest.TestCase):
     @classmethod
@@ -99,6 +107,96 @@ class PositionTest(unittest.TestCase):
         asyncio.run(position.save_car_pos(s, Frame(0xa2, struct.pack('<i4fii', 5, 1.0, 2.0, 3.0, 4.0, 1, 2))))
         self.assertEqual((p.char.last_area, p.char.pos, p.char.pos_state), (5, (1.0, 2.0, 3.0, 4.0), 2))
         self.assertEqual(len(context.db.calls), 1)
+
+
+@unittest.skipUnless(os.path.exists('server_data/tables/Icon_Moonpalace_Client.tdf'), 'needs server_data/tables (tools.sync_data)')
+class CityIntro2016Test(unittest.TestCase):
+    """2016 first city entry: gate-0 tutorial first (state 0), then Station 1; 2011 stays as it was."""
+    @classmethod
+    def setUpClass(cls):
+        context.data = Tables('server_data', 'server_data/tables')
+
+    def setUp(self):
+        from dcemu.native import version
+        version.configure({'version': '2016'})
+        context.db = DB()
+
+    def tearDown(self):
+        from dcemu.native import version
+        version.configure({})
+
+    def run_handler(self, fn, s, payload=b''):
+        asyncio.run(fn(s, Frame(0, payload)))
+        return s.sent[-1]
+
+    def test_first_city_entry_answers_the_gate_0_tutorial(self):
+        # apprentice completion: Driver Dome, city 1, LASTAREA -1, zero position
+        p = Player(char(position.DRIVER_DOME, city=1, area=-1, pos=(0.0, 0.0, 0.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.my_city_position, s, struct.pack('<iB', 0, 0))
+        city, channel, x, y, z, w, state, gate = ack_full(f)
+        self.assertEqual((city, channel, state, gate), (1, -1, position.NEW, 0))
+        self.assertIn(tutorial_position((x, y, z)), [tutorial_position(t) for t in position.TUTORIAL_STARTS])
+        self.assertEqual((p.char.city, p.char.pos_state, p.char.last_area), (1, position.TUTORIAL, 0))
+        self.assertEqual(len(context.db.calls), 1)
+
+    def test_the_tutorial_gate_then_places_station_1(self):
+        p = Player(char(position.TUTORIAL, city=1, area=0, pos=(1.0, 2.0, 3.0, 0.0)))
+        s = Session(p)
+        with patch('dcemu.native.game.licenses.start', new_callable=AsyncMock) as license_start:
+            f = self.run_handler(position.my_city_position, s, struct.pack('<iB', 0, 1))
+        license_start.assert_awaited_once_with(s, p)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, channel, state), (1, 0, position.IN_CITY))
+        self.assertAlmostEqual(x, -3379.0, 2)
+        self.assertAlmostEqual(y, 1213.2, 2)
+
+    def test_gate_dialog_request_does_not_move_to_the_gate_0_tutorial(self):
+        p = Player(char(position.DRIVER_DOME, city=1, area=-1, pos=(0.0, 0.0, 0.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.my_city_position, s, struct.pack('<iB', 0, 1))
+        city, channel, x, y, z, w, state, gate = ack_full(f)
+        self.assertEqual((city, state, gate), (1, position.DRIVER_DOME, 1))
+        self.assertEqual((p.char.pos_state, p.char.last_area), (position.DRIVER_DOME, -1))
+        self.assertEqual(context.db.calls, [])
+
+    def test_login_returns_to_the_city_after_a_city_save(self):
+        # the 2016 client saves state 3 (not 2) in a city; LASTAREA >= 0 says the city was entered
+        p = Player(char(position.DRIVER_DOME, city=1, area=0, pos=(10.0, 20.0, 30.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.first_position, s)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, x, y, z, state), (1, 10.0, 20.0, 30.0, position.DRIVER_DOME))
+        self.assertIn(channel, range(position.CHANNELS))
+        self.assertEqual(context.db.calls, [])
+
+    def test_login_before_the_city_stays_in_the_driver_dome(self):
+        p = Player(char(position.DRIVER_DOME, city=1, area=-1, pos=(0.0, 0.0, 0.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.first_position, s)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, channel, state), (0, -1, position.DRIVER_DOME))
+
+    def test_login_after_a_city_save_without_position_uses_station_1(self):
+        p = Player(char(position.DRIVER_DOME, city=1, area=0, pos=(0.0, 0.0, 0.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.first_position, s)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, state), (1, position.DRIVER_DOME))
+        self.assertAlmostEqual(x, -3379.0, 2)
+        self.assertAlmostEqual(y, 1213.2, 2)
+        self.assertEqual(len(context.db.calls), 1)
+
+    def test_2011_does_not_take_the_2016_gate_0_route(self):
+        from dcemu.native import version
+        version.configure({})
+        p = Player(char(position.DRIVER_DOME, city=1, area=-1, pos=(0.0, 0.0, 0.0, 0.0)))
+        s = Session(p)
+        f = self.run_handler(position.my_city_position, s, struct.pack('<iB', 0, 0))
+        city, channel, x, y, z, w, state, gate = ack_full(f)
+        self.assertEqual((city, channel, state, gate), (1, 0, position.DRIVER_DOME, 0))
+        self.assertEqual((p.char.pos_state, p.char.last_area), (position.DRIVER_DOME, -1))
+        self.assertEqual(context.db.calls, [])
 
 
 def pytest_round(v):

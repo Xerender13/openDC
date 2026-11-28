@@ -8,6 +8,43 @@ version (`../../Client US`) and, since session 14, the European version (`../../
 (session 12) and the session entries.
 Paths in older entries say `Server/...`: that folder is now `Server2008/`. Moving to another device: `docs/HANDOVER.md`.
 
+## Session 60 (2026-11-28) — 2016 first city entry: gate-0 tutorial, then Station 1
+
+User report: after the tutorial, the first city entry did not transfer to gate 0 with the city tutorial part;
+the game placed the character at Station 4. The first city location must be Station 1.
+
+Cause (from the live log `logs/2016/20261128-233017.msgs.txt`):
+- The 2016 apprentice tutorial ends in the Driver Dome with position state 3, city 1, LASTAREA -1
+  (`apprentice.complete_in_db`, the 2016 branch that stays in the dome). At 23:31:16 the login 0x30f
+  therefore answered city 0, channel -1, state 3 (dome), as intended.
+- The first city entry at 23:35:03/04 (`0x314` channel 0, gate byte 1 then 0) answered city 1, channel 0,
+  position (0,0,0,0), state 3. `my_city_position` only placed a character at Station 1 when its state was
+  <= 1 (the 2011 tutorial gate); state 3 fell through to the generic stored-position reply. With no position
+  the client fell back to its default spawn (Station 4).
+- 2016 also saves state **3** in a city (`0xa2`, e.g. `logs/2016/20261020-074157.msgs.txt` 08:00:51 city 1 /
+  state 3 / Station 1; `20261020-142949.msgs.txt` line 111749), so `first_position`'s state-2 test sent a
+  returning city character to the dome on the next login.
+
+Client evidence: Cmd_MyPositionAck (0x30f) handler 0x529600 (Ghidra 12.2 via REA after the Ghidra install) stores
+the state at game+0x3d538 and switches on the **city** value; city 1 with state 3 calls the position clamp
+0x529570. State 0 is the value that starts Director Green's start message (StartMent_Client.tdf; session 11's
+user-confirmed 2011 result). The city-entry reply is the same 0x30f field set a new character gets.
+
+Fix (`game/position.py`, 2016 only; `version.is_2016()`):
+- `city_intro_pending`: state 3, LASTAREA -1 and no apprentice training car. The first `0x314` with gate byte 0
+  answers city 1, channel -1, one of `TUTORIAL_STARTS`, state **0**, saves state 1 and LASTAREA = channel. The
+  client loads the gate-0 tutorial and plays StartMent_Client.tdf.
+- The gate's own next `0x314` takes the existing state <= 1 branch: Station 1 of Moon Palace, state 2, saved,
+  licenses start.
+- `first_position` now returns to the city for 2016 state 3 with LASTAREA >= 0 (a city save); a zero city
+  position falls back to Station 1. State 3 with LASTAREA -1 still goes to the dome, so the gate-0 tutorial is
+  not skipped. 2011's route is untouched.
+- Tests: `tests/test_position.py` gained the gate-0 reply, the Station 1 result, the gate-dialog byte, the
+  city/ dome login split and a 2011 regression; **459 pass, 113 subtests**.
+
+Not yet confirmed in game. Xerender's row is already in the pre-city state (state 3, city 1, LASTAREA -1,
+position 0), so no reset was needed; relogging starts the dome and the first city entry should show gate 0.
+
 ## Session 59 (2026-11-27) — remaining 2016 content tags
 
 The 2016 client's eight content-group readers called by `DriftCity.exe` at `0x464820` reference 204 distinct tag
