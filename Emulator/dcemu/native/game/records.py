@@ -215,14 +215,14 @@ class Item:
             info = context.data.item_info(self.table_idx) if context.data else None
             days = (self.random or 1) if info and info.kind == 'rent_car_capsule' else 0
             out = out[:0x50] + struct.pack('<I', days) + out[0x50:]
-            from ..data import USE_TYPE
-            if info and info.type != USE_TYPE:
-                # a 2016 part's current durability, a float at record +0x4c (the item object keeps the record from
-                # +8: 0x77a236 rep movs; getter 0x5eec00 reads +0x54 while content flag City.NeoCity (0x14 bit 21 =
-                # [net+0x27c] & 0x200000) is on, i.e. for every part everywhere; 0.0 refuses the equip, GlobalText
-                # 12233 "You cannot equip an item with zero durability", 0x637830). Neo parts: the ItemClient maximum
-                # (no wear kept yet); other parts have no durability in the table: 1.0 (user, 2026-11-14)
-                out = out[:0x4c] + struct.pack('<f', info.durability or 1.0) + out[0x50:]
+            # Every 2016 item record has a durability float at +0x4c (the item object keeps the record from +8:
+            # 0x77a236 rep movs; getter 0x5eec00 reads object +0x54 = record +0x4c). Neo parts: the ItemClient
+            # maximum (no wear kept yet). Every other item, usable items included, has no durability in the table:
+            # 1.0. It must not be 0.0: the inventory color function 0x5eed00 returns the dimmed 0x55ffffff when the
+            # float equals 0.0 (DAT_00943e5c), else it applies the level/grade check; 0.0 also refuses an equip
+            # (GlobalText 12233, check 0x637830). Type-5 items sent 0.0 until 2026-11-29 and every usable item
+            # appeared darkened (user screenshot).
+            out = out[:0x4c] + struct.pack('<f', (getattr(info, 'durability', 0.0) if info else 0.0) or 1.0) + out[0x50:]
         return out
 
     def data(self):

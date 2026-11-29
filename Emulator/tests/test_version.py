@@ -177,6 +177,19 @@ class VersionTest(unittest.TestCase):
             self.assertEqual(struct.unpack_from('<I', result.payload, stride)[0], 1)
             self.assertEqual(struct.unpack_from('<I', result.payload, 2*stride)[0], 2)
 
+    def test_2016_item_durability_is_never_zero(self):
+        # Client 0x5eed00 dims an item whose 2016 record +0x4c float equals 0.0; usable items (type 5) sent 0.0
+        # until 2026-11-29 and appeared darkened in the inventory. A table durability is kept.
+        info = SimpleNamespace(kind='use', type=5, durability=0.0)
+        context.data = SimpleNamespace(item_info=lambda idx: info)
+        it = item()
+        version.configure({'version': '2016'})
+        record = it.encode()
+        self.assertEqual(len(record), 0x60)
+        self.assertEqual(struct.unpack_from('<f', record, 0x4c)[0], 1.0)
+        info.durability = 500.0
+        self.assertEqual(struct.unpack_from('<f', it.encode(), 0x4c)[0], 500.0)
+
     def test_stats_and_bonus_packet_offsets(self):
         stats = Stats((1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12))
         for year, stat_size, bonus_size, command_size in ((2011, 104, 40, 0x92),

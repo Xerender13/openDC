@@ -8,6 +8,25 @@ version (`../../Client US`) and, since session 14, the European version (`../../
 (session 12) and the session entries.
 Paths in older entries say `Server/...`: that folder is now `Server2008/`. Moving to another device: `docs/HANDOVER.md`.
 
+## Session 61 (2026-11-29) — 2016 usable items were darkened in the inventory
+
+User report (screenshot): every usable item in the inventory appeared darkened, not only items restricted by
+a level requirement (e.g. parts the character cannot use yet).
+
+Cause: the 2016 item record's durability float at **+0x4c** (the item object keeps the record from +8; getter
+0x5eec00 reads object +0x54). The inventory color function **0x5eed00** returns the dimmed color `0x55ffffff`
+when that float equals `0.0` (`DAT_00943e5c` = 0.0) or when the record's state low nibble is 2 / 3 / 5 / 6;
+otherwise it applies the item's required level / car grade ([info+0x120], [info+0x124]) and returns normal
+`0xffffffff` when met. `records.Item.encode` wrote the float only for non-use items (parts), so every type-5
+usable item left Belonging 0 at +0x4c = 0.0 and was always dimmed. The parts mounted on the car are drawn by
+another path, which is why they stayed bright in the same screenshot.
+
+Fix: every 2016 item record now carries the float at +0x4c: the table's `durability` when it has one (Neo
+parts), else **1.0**, usable items included. 2011 records are unchanged.
+
+Tests: new check in `tests/test_version.py` for a type-5 item's 1.0 and a table durability; **460 pass, 113
+subtests**. Not yet confirmed in game.
+
 ## Session 60 (2026-11-28) — 2016 first city entry: gate-0 tutorial, then Station 1
 
 User report: after the tutorial, the first city entry did not transfer to gate 0 with the city tutorial part;
