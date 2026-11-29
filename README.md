@@ -15,9 +15,9 @@ the rest itself.
 
 ## Client Download
 
-[2011 US client download](https://drive.google.com/file/d/1b1gunQsMlY8gVCuRYVOMm-qadabdkHSl/view?usp=sharing)
+[2011 US client download](https://drive.google.com/file/d/1a7g7Ineehudu4qukZcdr0ZTrBZmNZSVV/view?usp=sharing)
 
-[2016 US client download](https://drive.google.com/file/d/16wcIO2xvY--fMb0Gyi787U1cZMwFFUM-/view?usp=sharing)
+[2016 US client download](https://drive.google.com/file/d/167lCR0xWrNnZ5X5aM-n3oUR6EmbcnEHs/view?usp=sharing)
 
 | Folder | What |
 |---|---|
