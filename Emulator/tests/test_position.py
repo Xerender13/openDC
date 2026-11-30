@@ -78,8 +78,16 @@ class PositionTest(unittest.TestCase):
         city, channel, x, y, z, w, state = ack(f)
         # A new character must keep state 0 so the client's introduction starts.
         self.assertEqual((city, channel, state), (1, -1, position.NEW))
-        self.assertIn((x, y), [(pytest_round(a), pytest_round(b)) for a, b, *_ in position.TUTORIAL_STARTS])
+        # 2011's Tutorial camera/spotcam are byte-identical to 2016's: use the rail's matching start.
+        self.assertEqual(tutorial_position((x, y, z)), tutorial_position(position.CITY_INTRO_POS))
         self.assertEqual(len(f.payload) + 2, 31)                 # 2011 MyPositionAck
+
+    def test_tutorial_relogin_uses_the_same_single_point(self):
+        s = Session(Player(char(position.TUTORIAL)))
+        f = self.run_handler(position.first_position, s)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, channel, state), (1, -1, position.TUTORIAL))
+        self.assertEqual(tutorial_position((x, y, z)), tutorial_position(position.CITY_INTRO_POS))
 
     def test_leaving_the_tutorial_goes_to_station_1(self):
         p = Player(char(1))
@@ -136,9 +144,18 @@ class CityIntro2016Test(unittest.TestCase):
         f = self.run_handler(position.my_city_position, s, struct.pack('<iB', 0, 0))
         city, channel, x, y, z, w, state, gate = ack_full(f)
         self.assertEqual((city, channel, state, gate), (1, -1, position.NEW, 0))
-        self.assertIn(tutorial_position((x, y, z)), [tutorial_position(t) for t in position.TUTORIAL_STARTS])
+        # the one Tutorial camera rail was authored around the first start, not the other nine
+        self.assertEqual(tutorial_position((x, y, z)), tutorial_position(position.CITY_INTRO_POS))
         self.assertEqual((p.char.city, p.char.pos_state, p.char.last_area), (1, position.TUTORIAL, 0))
         self.assertEqual(len(context.db.calls), 1)
+
+    def test_2016_new_character_login_uses_the_camera_start(self):
+        p = Player(char(position.NEW))
+        s = Session(p)
+        f = self.run_handler(position.first_position, s)
+        city, channel, x, y, z, w, state = ack(f)
+        self.assertEqual((city, channel, state), (1, -1, position.NEW))
+        self.assertEqual(tutorial_position((x, y, z)), tutorial_position(position.CITY_INTRO_POS))
 
     def test_the_tutorial_gate_then_places_station_1(self):
         p = Player(char(position.TUTORIAL, city=1, area=0, pos=(1.0, 2.0, 3.0, 0.0)))

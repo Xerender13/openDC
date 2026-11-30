@@ -166,7 +166,7 @@ func writes2016(dir, ip string, cfg Config) ([]write2016, error) {
 		for i, u := range unitPatches2016 {
 			what := ""
 			if i == len(unitPatches2016)-1 {
-				what = fmt.Sprintf("km/h (%d branches)", len(unitPatches2016))
+				what = fmt.Sprintf("km/h (%d sites)", len(unitPatches2016))
 			}
 			out = append(out, write2016{u.addr, u.kph, what, u.orig})
 		}

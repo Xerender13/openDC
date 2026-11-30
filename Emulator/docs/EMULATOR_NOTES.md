@@ -8,6 +8,64 @@ version (`../../Client US`) and, since session 14, the European version (`../../
 (session 12) and the session entries.
 Paths in older entries say `Server/...`: that folder is now `Server2008/`. Moving to another device: `docs/HANDOVER.md`.
 
+## Session 63 (2026-11-30) — km/h: part descriptions and the speed-effect thresholds
+
+User report: with `[client] units = kph`, the camera speed effect still followed the mph thresholds, and part
+tooltips still said MPH.
+
+- **Part descriptions.** `ItemClient.tdf` column 19 (the long tooltip text) is not in the GlobalText/Assist
+  conversion, so 64 rows in the 2011 US table and 182 in the 2016 table kept "mph". `tools/eu_rules.py` gained
+  `item_kph_table`: for each mph number it uses (1) the row's km/h `Assist_Client` value (e.g. Speed Up 1 = 1 km/h),
+  else (2) column 11 when the text already held that km/h number under the mph label (2011 "increase speed by 4
+  mph" for speed column 4), else (3) 1 mph = 1.609344 km/h. Example: Duffy's set becomes "Maximum Speed +4 km/h"
+  (2016 text 2.5 MPH), Engine Speeder A "+1 km/h". `ItemClient` is now in `MODES` for both `eu` and `kph`, so
+  `Patch.003` (2011) / `Data/World/data.agt` (2016) get `.kph` and `.eu.kph` copies; the manifest swaps them.
+- **Speed-effect thresholds.** The two speed-triggered effects that read the display-speed field compared it with
+  **60** and **100** (mph). Under km/h those numbers fire too early. The launcher's KPH patch list now also changes
+  the immediates to **96** and **161 km/h** (same physical speed): 2011 `0x482933` `3c->60` and `0x4c1496`
+  `64->a1`; 2016 `0x48c8f2` `3c->60` and `0x4cdadf` `64->a1`. All four original bytes were checked in the shipped
+  exes. With `units = mph` the launcher writes none of them (the plain US client).
+- **Built.** `tools/eu_rules.py build` for `Client US` and `DriftCity Dev Ed` (ClientModes.txt updated), and the
+  launcher rebuilt from `Launcher/` with a local Go 1.27.4 toolchain (`Client US/DriftCityLauncher`,
+  `DriftCity Dev Ed/DriftCityLauncher2016` and the Windows exes). A running client keeps the old packs and patches:
+  a full client/launcher restart is required.
+- Tests: **462 pass, 113 subtests**; `go test ./...` passes. The camera threshold patch is our reading of the two
+  speed-effect sites; not yet confirmed in game.
+
+Xerender's city tutorial was reset again (`state 0, city 1, LASTAREA -1, position 0`) after the client was kicked.
+The first test after the rail-start change still got the old `(-2157,-205)` start: the emulator had not been
+restarted since that edit (log 20261130-195526, 0x030f at 21:06). Restarted as PID 90134 with `CITY_INTRO_POS`
+`(-3405,306,86)`, heading 141.8 (rail point 1 `(-3405,306,96)` facing point 2), then reset again.
+
+## Session 62 (2026-11-30) — one Tutorial camera, so use its spawn
+
+User report: Moon Palace has several tutorial spawn points, but the city tutorial camera pans to only one point,
+which mismatches the other spawns.
+
+Data check (DriftCity Dev Ed packs):
+- `Data/World/moonpalace.agt` has exactly **one** Tutorial camera set: `MoonPalace\Tutorial\camera.nif`
+  (an animated NiCamera) and `MoonPalace\Tutorial\spotcam.nxt` (a 32-point rail, first point
+  `-3405,306,96`, last `6069,719,64`). The map's other 24 `camera.nif` / `spotcam.nxt` pairs are
+  `Track1..Track24` battle-zone tracks (Koinonia / Oros / Cras / Taipei / NeoOros have only their race
+  tracks; none has a Tutorial camera). There is no second city-tutorial cutscene to select.
+- The 32-point rail is fixed. Of the ten 2008 `TUTORIAL_STARTS`, only index 0 `(-2157,-205)` is near it
+  (219 m); the others are 695–2673 m away. Log `logs/2016/20261128-235637.msgs.txt` line 1955 shows the
+  gate-0 intro had spawned at index 7 `(-1108,1929)`, 2484 m from the rail, hence the mismatch.
+
+Fix: both builds use **one single point**, the camera's orbit pivot, for the gate-0 city intro, a state-0
+FirstPosition and a mid-tutorial relogin (state 1). The ten 2008 starts are no longer chosen at random.
+2011 and 2016 ship byte-identical Tutorial camera/spotcam files (sha256 `65866ef9...` / `0bceace1...`), so
+the same point applies to both. Station 1 is not the spawn: it is the tutorial's own city handoff when the
+player finishes the route (the client's 0x314, then `my_city_position`). Tests: **462 pass, 113 subtests**.
+
+`camera.nif` parsed with PyFFI: `Group01` is the orbit pivot at **(-3512.043, 368.133, 111.484)**; its child
+`Cam03` carries a `NiTransformData` with 361 translation keys over 12 s, starting at local (4.013, 6.64, 0)
+and orbiting up to ~45 m. But the intro actually loads **`Effects\sp_tcam.nif`**, a 40 s, 1190-key flyover
+starting at **(-1036.025, 673.994, 110.111)** and ending at (-3324.008, 1178.343, 99.736). The car must
+stand at that sequence start (user, 2026-11-30: "the real coordinates are -1036,674,110"), heading 182.0
+(the camera's initial direction 2.0 rotated 180 degrees at the user's request; forward = -cos h, -sin h,
+client 0x49c7e0). `CITY_INTRO_POS` is `(-1036, 674, 110)`.
+
 ## Session 61 (2026-11-29) — 2016 usable items were darkened in the inventory
 
 User report (screenshot): every usable item in the inventory appeared darkened, not only items restricted by
@@ -26,6 +84,14 @@ parts), else **1.0**, usable items included. 2011 records are unchanged.
 
 Tests: new check in `tests/test_version.py` for a type-5 item's 1.0 and a table durability; **460 pass, 113
 subtests**. Not yet confirmed in game.
+
+**GM chat commands from Xerender did not arrive (user, 2026-11-29).** The character is on account `admin`, which
+is in `server_data/adminlist.txt`, so the server's `misc.is_admin` accepts it either way. The 2016 client,
+however, only sends a `/command` through the GM game stream (0x82, sender 0x846800) when PType is below `'N'`:
+0x62087d and 0x6208cc compare PType with `0x4e` and otherwise take the ordinary chat path 0x620912. With
+`[client] admin_ptype = N` the command never left the client. Set back to **A** (the previous default) and
+restarted. Commands must start with `/` (the server strips it). Server-side adminlist access was never the
+problem.
 
 ## Session 60 (2026-11-28) — 2016 first city entry: gate-0 tutorial, then Station 1
 

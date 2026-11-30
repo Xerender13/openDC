@@ -78,7 +78,7 @@ import global_text  # noqa: E402
 
 CONFIG = os.path.join(ROOT, 'emulator.ini')
 TABLES = ('itemclient.tdf', 'globalcontent.xlt', 'globaltext.xlt', 'assist_client.tdf')
-MODES = {'itemclient.tdf': ('eu',), 'globalcontent.xlt': ('eu',), 'globaltext.xlt': ('eu', 'kph'),
+MODES = {'itemclient.tdf': ('eu', 'kph'), 'globalcontent.xlt': ('eu',), 'globaltext.xlt': ('eu', 'kph'),
          'assist_client.tdf': ('kph',), 'game.nui': ('kph',), 'uitex.agt': ('kph',)}
                                                   # the settings that change each table or file
 OPTIONAL = ('assist_client.tdf',)                  # a client without it keeps its own texts
@@ -93,6 +93,8 @@ COLUMN = 'Value_US'                                # the US English column of bo
 LEVELS = (1, 1000)                                 # Min/MaxBattle*Level: no level limits (1 as the EU client)
 OURS = ('.eu', '.kph', '.us', '.new', '.tmp')      # the copies and staging files, not the client's own files
 MPH_TEXT = re.compile(r'(\+?)\s*[0-9.]+\s*mph', re.I)
+MPH_VALUE = re.compile(r'([0-9]+(?:\.[0-9]+)?)\s*mph', re.I)
+ASSIST_KPH = {}          # assist id -> its km/h value (build() fills this from the client's Assist_Client.tdf)
 HEADER = ('; the client\'s rule tables and km/h files, from tools/eu_rules.py build (see its module text).',
           '; path<TAB>sha256 of X when the copies were made<TAB>the settings that change X; the launcher swaps '
           'X -> X.us and X.<settings> -> X, and refuses a stale copy.')
@@ -250,6 +252,59 @@ def read_tdf_bytes(data, name):
         return read_tdf(path)
 
 
+def assist_kph_values(client):
+    """{assist id: km/h value} from the client's effective Assist_Client.tdf (column 6 says km/h)."""
+    from client_tables import Client
+    try:
+        data = Client(client).read('Assist_Client.tdf')
+    except FileNotFoundError:
+        return {}
+    out = {}
+    for row in read_tdf_bytes(data, 'Assist_Client.tdf'):
+        if len(row) < 7 or row[6] != 'km/h' or not row[1]:
+            continue
+        try:
+            value = float(row[5])
+        except ValueError:
+            continue
+        if value:
+            out[row[1]] = value
+    return out
+
+
+def _kmh_text(value):
+    shown = f'{value:.1f}'.rstrip('0').rstrip('.')
+    return f'{shown} km/h'
+
+
+def item_kph_table(data):
+    """ItemClient.tdf with the mph numbers in its description column (19) in km/h. The real value comes from the
+    row's km/h Assist_Client entry when it has one; set parts whose text already holds the km/h number (2011
+    "increase speed by 4 mph" for speed column 4) keep that number; everything else is converted at 1 mph =
+    1.609344 km/h. -> (the new table, rows changed)."""
+    rows = read_tdf_bytes(data, 'ItemClient.tdf')
+    changes = {}
+    for r, row in enumerate(rows):
+        if len(row) < 20 or not MPH_VALUE.search(row[19]):
+            continue
+        try:
+            speed_col = float(row[11]) if len(row) > 11 and row[11] else 0.0
+        except ValueError:
+            speed_col = 0.0
+        assist = ASSIST_KPH.get(row[20]) if len(row) > 20 else None
+
+        def convert(m):
+            mph = float(m.group(1))
+            if assist is not None:
+                return _kmh_text(assist)
+            if speed_col and abs(speed_col - mph) < 0.01:
+                return _kmh_text(speed_col)          # the text already used the km/h column under an mph label
+            return _kmh_text(mph * 1.609344)
+
+        changes[(r, 19)] = MPH_VALUE.sub(convert, row[19])
+    return (eu_client.tdf_set(data, changes) if changes else data), len(changes)
+
+
 def assist_table(data):
     """Assist_Client.tdf with its English texts in km/h, as tools/eu_client.py set_assist_kph: the value (column 5)
     is km/h in both clients (column 6 says so; Speed Up 6 = 6 km/h), the English text (column 4) prints it as mph
@@ -346,9 +401,14 @@ def text_table(data, theme, modes):
 def change(name, data, theme, modes):
     """One table's (or loose file's) new bytes for these settings, and a note about what changed."""
     if name == 'itemclient.tdf':
-        new, n = item_table(data)
-        return new, (f'ItemClient.tdf: {n} items show the required V grade (level 0)' if n
-                     else 'ItemClient.tdf: grades already set')
+        new, notes = data, []
+        if 'eu' in modes:
+            new, n = item_table(new)
+            notes.append(f'{n} items show the required V grade (level 0)' if n else 'grades already set')
+        if 'kph' in modes:
+            new, n = item_kph_table(new)
+            notes.append(f'{n} descriptions in km/h' if n else 'descriptions already km/h')
+        return new, 'ItemClient.tdf: ' + '; '.join(notes)
     if name == 'globalcontent.xlt':
         return content_table(data, theme), 'GlobalContent.xlt: Value_US (battle zone / channel battle grades)'
     if name == 'globaltext.xlt':
@@ -599,7 +659,9 @@ def read_manifest(client):
 def build(client, config=CONFIG):
     """Write the copies of every changed file for every setting combination, and <client>/ClientModes.txt.
     -> the manifest entries."""
+    global ASSIST_KPH
     theme = rules(config)
+    ASSIST_KPH = assist_kph_values(client)
     plan = sources(client)
     img = dial_image()
     manifest = []

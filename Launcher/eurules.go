@@ -20,8 +20,9 @@ package main
 //
 // Speed unit ([client] units = kph, or --kph; user 2026-11-14: km/h without changing the region): a nation-1 client
 // converts to miles only for display, at seven 2-byte branches per build (Emulator/docs/neo_work/SPEED_UNITS.md,
-// all bytes checked in both exes); the launcher writes the metric branch there. The server learns the unit from bit
-// 16 of the 0x7cf value (the same login patch, `push imm32`), for the speed caps it sends.
+// all bytes checked in both exes); the launcher writes the metric branch there, plus the two speed-effect thresholds
+// (60 / 100 mph -> 96 / 161 km/h). The server learns the unit from bit 16 of the 0x7cf value (the same login patch,
+// `push imm32`), for the speed caps it sends.
 
 import (
 	"bufio"
@@ -54,17 +55,21 @@ type unitPatch struct {
 
 // unitPatches2011 / 2016: F2 / info window distance x3, race HUD "To Goal", the miles() helper (record list, car
 // stats), the HUD speed integer, the quest window distance (SPEED_UNITS.md sections 2 and 3).
+// The last two per build are the speed-triggered effects that read the display-speed field with mph thresholds
+// (>60 and >=100): under km/h they must fire at the same physical speed, 96 and 161 km/h (the camera/speed effect).
 var unitPatches2011 = []unitPatch{
 	{0x56fbbd, []byte{0x74, 0x20}, []byte{0x90, 0x90}}, {0x570bb2, []byte{0x74, 0x20}, []byte{0x90, 0x90}},
 	{0x5c00f4, []byte{0x74, 0x20}, []byte{0x90, 0x90}}, {0x5ae3e6, []byte{0x74, 0x7f}, []byte{0x90, 0x90}},
 	{0x47e82c, []byte{0x75, 0x06}, []byte{0xeb, 0x06}}, {0x4923b0, []byte{0x75, 0x27}, []byte{0xeb, 0x27}},
 	{0x6cb7e6, []byte{0x75, 0x13}, []byte{0xeb, 0x13}},
+	{0x482933, []byte{0x3c}, []byte{0x60}}, {0x4c1496, []byte{0x64}, []byte{0xa1}},
 }
 var unitPatches2016 = []unitPatch{
 	{0x58dac3, []byte{0x74, 0x20}, []byte{0x90, 0x90}}, {0x58f332, []byte{0x74, 0x20}, []byte{0x90, 0x90}},
 	{0x5e98bc, []byte{0x74, 0x20}, []byte{0x90, 0x90}}, {0x5d6f46, []byte{0x74, 0x7f}, []byte{0x90, 0x90}},
 	{0x48823c, []byte{0x75, 0x06}, []byte{0xeb, 0x06}}, {0x49c0ec, []byte{0x75, 0x27}, []byte{0xeb, 0x27}},
 	{0x7238c7, []byte{0x75, 0x13}, []byte{0xeb, 0x13}},
+	{0x48c8f2, []byte{0x3c}, []byte{0x60}}, {0x4cdadf, []byte{0x64}, []byte{0xa1}},
 }
 
 // kph: the client shows km/h ([client] units = kph, set by main).
@@ -136,7 +141,7 @@ func writeNationSend2011(read func(uint32, int) []byte, write func(uint32, []byt
 	return fmt.Sprintf("nation %#x at login", nationValue())
 }
 
-// writeUnits2011 writes the km/h branches into a running 2011 client. -> what was done, for the log.
+// writeUnits2011 writes the km/h sites into a running 2011 client. -> what was done, for the log.
 func writeUnits2011(read func(uint32, int) []byte, write func(uint32, []byte) bool) string {
 	n := 0
 	for _, u := range unitPatches2011 {
@@ -152,7 +157,7 @@ func writeUnits2011(read func(uint32, int) []byte, write func(uint32, []byte) bo
 			return fmt.Sprintf("km/h: FAILED to write %#x", u.addr)
 		}
 	}
-	return fmt.Sprintf("km/h (%d branches)", n)
+	return fmt.Sprintf("km/h (%d sites)", n)
 }
 
 // unitsInFile: the exe file holds the original unit branches (2011: false for the ASProtect DriftCity.exe).

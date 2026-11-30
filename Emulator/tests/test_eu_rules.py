@@ -111,21 +111,23 @@ class EURulesTest(unittest.TestCase):
         located = eu_rules.located(self.client)
         for name in located:
             self.assertTrue(os.path.exists(self.path(name, '.eu')), name)
-        # the settings that change a file: GlobalText (eu and kph) gets the three copies, the rest one
+        # the settings that change a file: GlobalText and ItemClient (eu and kph) get the three copies, the rest one
         self.assertFalse(os.path.exists(self.path('globalcontent.xlt', '.kph')))
-        self.assertFalse(os.path.exists(self.path('itemclient.tdf', '.eu.kph')))
+        self.assertTrue(os.path.exists(self.path('itemclient.tdf', '.eu.kph')))
         for suffix in ('.eu', '.kph', '.eu.kph'):
             self.assertTrue(os.path.exists(self.path('globaltext.xlt', suffix)), suffix)
         self.assertFalse(os.path.exists(os.path.join(self.client, eu_rules.OLD_MANIFEST)))
         for name in PACKS:
             path = os.path.join(self.client, 'Patch', name)
             self.assertEqual(sha(path), self.before[name], f'{name} changed')          # X stays as it was
-            for suffix in (('.eu', '.kph', '.eu.kph') if name == 'Patch.006' else ('.eu',)):
+            suffixes = ('.eu', '.kph', '.eu.kph') if name in ('Patch.003', 'Patch.006') else ('.eu',)
+            for suffix in suffixes:
                 with open(path, 'rb') as f, open(path + suffix, 'rb') as g:
                     self.assertEqual(f.read()[20:32], g.read()[20:32], f'{name}{suffix}: header bytes 20-31')
         manifest = self.manifest()
         self.assertEqual(set(manifest), {'Patch/Patch.000', 'Patch/Patch.003', 'Patch/Patch.006'})
         self.assertEqual(manifest['Patch/Patch.000'][1], ('eu',))
+        self.assertEqual(manifest['Patch/Patch.003'][1], ('eu', 'kph'))
         self.assertEqual(manifest['Patch/Patch.006'][1], ('eu', 'kph'))
         for rel, (digest, _modes) in manifest.items():
             self.assertEqual(digest, sha(os.path.join(self.client, *rel.split('/'))))
@@ -164,6 +166,17 @@ class EURulesTest(unittest.TestCase):
         want = part_grade_rule(before[i][0], before[i][6], int(float(before[i][7])), tiers)
         self.assertEqual(after[i][8], str(want), f'row {i}: V grade')
         self.assertNotEqual(before[i][7], after[i][7])                    # the US table itself is not changed
+        # the km/h copy has no mph left in the item descriptions (column 19); .eu.kph keeps the EU grades too
+        kph_rows = self.rows(self.entry('itemclient.tdf', '.kph'))
+        kph_eu_rows = self.rows(self.entry('itemclient.tdf', '.eu.kph'))
+        self.assertEqual(len(kph_rows), len(before))
+        mph_rows = [n for n, r in enumerate(before) if len(r) > 19 and 'mph' in r[19].lower()]
+        self.assertTrue(mph_rows)
+        for n in mph_rows:
+            self.assertNotIn('mph', kph_rows[n][19].lower())
+            self.assertIn('km/h', kph_rows[n][19].lower())
+            self.assertEqual(kph_eu_rows[n][19], kph_rows[n][19])
+        self.assertEqual(kph_eu_rows[i][8], after[i][8])
         # the .eu copy of GlobalText has no km/h text (the settings are independent)
         self.assertIn('To Goal', self.text('10216', '.eu'))
         states = eu_rules.status(self.client)

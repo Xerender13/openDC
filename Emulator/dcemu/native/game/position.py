@@ -52,6 +52,16 @@ TUTORIAL_STARTS = [(-2157.2, -205.05, 85.72, 90.97), (-1796.56, 144.41, 85.72, -
                    (-1821.7, 2459.66, 168.1, -90.9), (-1083.99, 342.49, 93.68, -158.54)]
 NEW, TUTORIAL, IN_CITY, DRIVER_DOME = 0, 1, 2, 3
 TUTORIAL_CITY, TUTORIAL_CHANNEL = 1, -1
+# City intro: the MoonPalace Tutorial map has ONE animated camera (MoonPalace\Tutorial\camera.nif) and one
+# spotcam rail (MoonPalace\Tutorial\spotcam.nxt, 32 points). Both clients ship byte-identical Tutorial
+# camera.nif / spotcam.nxt (sha256 65866ef9... / 0bceace1...). Parsed camera.nif: Group01 (the orbit pivot) is at
+# (-3512.043, 368.133, 111.484); its child Cam03 has a NiTransformData with 361 translation keys over 12 s.
+# But the intro actually loads Effects\sp_tcam.nif: a 40 s, 1190-key flyover starting at (-1036.025, 673.994,
+# 110.111). The car must stand at that sequence start (user, 2026-11-30: "the real coordinates are
+# -1036,674,110"). Heading 182.0 = the camera's initial direction (2.0) rotated 180 degrees at the user's
+# request; forward = -cos h, -sin h (client 0x49c7e0).
+# Station 1 is still the tutorial's city handoff, not the spawn.
+CITY_INTRO_POS = (-1036.0, 674.0, 110.0, 182.0)
 CHANNELS = 10
 SAVE_SQL = ("UPDATE SKID_CHARACTER_TB SET LASTAREA=%s, LASTPOSX=%s, LASTPOSY=%s, LASTPOSZ=%s, LASTPOSW=%s,"
             " LASTCITYID=%s, LASTPOSSTATE=%s WHERE SERVERID=%s AND CID=%s")
@@ -95,7 +105,8 @@ async def first_position(session, frame):
         # the state as stored (2008 Cmd_FirstPosition 0x5f344e: MyPositionAck.state = LASTPOSSTATE): 0 for a new
         # character, which makes the client play Director Green's start message (StartMent_Client.tdf) in the tutorial
         # gate; the emulator sent 1 from the start and the message never came (user, 2026-10-15)
-        c.city, c.pos = TUTORIAL_CITY, random.choice(TUTORIAL_STARTS)
+        # one single point for both the intro and a mid-tutorial relogin: the camera rail's own start
+        c.city, c.pos = TUTORIAL_CITY, CITY_INTRO_POS
         ack = position_ack(TUTORIAL_CITY, TUTORIAL_CHANNEL, c.pos, c.pos_state)
     elif c.pos_state == IN_CITY or (is_2016() and c.pos_state == DRIVER_DOME
                                     and c.city and c.last_area >= 0):
@@ -133,7 +144,8 @@ async def my_city_position(session, frame):
         # 2016: the first city after the Driver Dome tutorial goes to the gate-0 tutorial first, with
         # state 0 so the client plays StartMent_Client.tdf (Director Green's city introduction), exactly
         # as a new character's FirstPosition does. The gate's own 0x314 then takes the Station 1 branch.
-        c.city, c.pos = TUTORIAL_CITY, random.choice(TUTORIAL_STARTS)
+        # Use the single Tutorial camera rail's start (see CITY_INTRO_POS).
+        c.city, c.pos = TUTORIAL_CITY, CITY_INTRO_POS
         c.pos_state, c.last_area = TUTORIAL, channel
         await save(c)
         session.log.note(f'{c.name!r} first city entry: gate 0 tutorial at {c.pos[:3]}')
