@@ -31,7 +31,7 @@ Python and PostgreSQL) and starts it all with one PLAY button. No Docker, no com
 | **Internet** | for the install and the updates | for the install and the updates |
 | **Also needed** | nothing else: no Docker, no admin rights | a Proton: the system's (e.g. CachyOS `proton-cachyos-slr`), Steam's, Heroic's or Lutris's, or a GE-Proton downloaded from the launcher. The AppImage needs FUSE (otherwise run it with `--appimage-extract-and-run`) |
 | **Graphics** | DirectX 9 | Vulkan (Proton / DXVK) |
-| **Start** | extract the zip, open `openDC Launcher.exe` (SmartScreen: *More info* > *Run anyway*) | `chmod +x openDC-Launcher-*.AppImage`, then open it |
+| **Start** | extract the zip, open `openDC Launcher.exe` (SmartScreen: *More info* > *Run anyway*) | `chmod +x openDC-Launcher-*.AppImage`, then open it (or install it with an app that installs AppImages) |
 
 What it does:
 
@@ -40,9 +40,16 @@ What it does:
 - **Play**: the database and the server start with the launcher; PLAY opens the game and the launcher waits in the
   tray. Closing the launcher closes the game, the server and the database.
 - **Updates**, checked at every start: the server (new commits here), the client (a new link below) and the
-  launcher itself.
+  launcher itself (a new `launcher-vX.Y.Z` release on this repository).
 - **Accounts**: create / delete, password, GM, ban, G Coin; characters: rename, level, Mito, cars, items, give a car
-  or an item; export / import an account or a character between installs.
+  or an item; export / import an account or a character between installs. Each field saves by itself.
+- **Inventory, garage and shop in 3D**: the character's inventory laid out like the game's (Parts, Drift Item,
+  Stickers, Auction; drag a part onto the car), a 3D garage with every car and its parts, selling a car with or
+  without its parts, and the Drift Shop with its 3D preview (paint, neon, decals, aero, wings, wheels; pick the days
+  at checkout). The 3D models are an approximation of the client: the game is what counts (decals and stickers
+  still need review).
+- **More**: auction house, GM panel, community, rankings, Coupon Book, licenses, production skill book and Gotcha.
+- **Server settings**: local server, another IP, or a server found on the local network (LAN); option parts on / off.
 - **Video settings** written into the client's `goption.ini` (resolution up to your screen's, window / fullscreen,
   HUD, quality, motion blur...).
 - **Linux**: picks a Proton by itself and has a Proton menu (switch, download GE-Proton, import). **Windows**: fixes
@@ -50,10 +57,15 @@ What it does:
 - Portuguese, English and Russian (starts in the system's language).
 
 <table><tr>
-<td><img src="DesktopLauncher/docs/screen-install.jpg" alt="Install"></td>
-<td><img src="DesktopLauncher/docs/screen-account-edit.jpg" alt="Account editor"></td>
+<td><img src="DesktopLauncher/docs/screen-account-edit.jpg" alt="Accounts and characters"></td>
+<td><img src="DesktopLauncher/docs/screen-garage.jpg" alt="3D garage"></td>
+<td><img src="DesktopLauncher/docs/screen-drift-shop.jpg" alt="Drift Shop"></td>
+</tr><tr><td align="center">Accounts and characters</td><td align="center">3D garage</td><td align="center">Drift Shop</td></tr>
+<tr>
+<td><img src="DesktopLauncher/docs/screen-inventory.jpg" alt="Inventory"></td>
 <td><img src="DesktopLauncher/docs/screen-video.jpg" alt="Video settings"></td>
-</tr><tr><td align="center">Install</td><td align="center">Accounts and characters</td><td align="center">Video settings</td></tr></table>
+<td><img src="DesktopLauncher/docs/screen-install.jpg" alt="Install"></td>
+</tr><tr><td align="center">Inventory</td><td align="center">Video settings</td><td align="center">Install</td></tr></table>
 
 More: [`DesktopLauncher/README.md`](DesktopLauncher/README.md).
 

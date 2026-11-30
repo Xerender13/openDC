@@ -254,9 +254,34 @@ function clearOldLogs(keep = 5) {
 
 function serverRunning() { return !!(server && server.exitCode === null); }
 
+// Server rules the launcher keeps for the player (Settings > Server). An emulator update replaces emulator.ini with
+// the GitHub copy, so they are written back into it before every start.
+//   optionParts: [items] option_parts, 1 = option parts (op_S / op_C / op_A / op_B / op_F) go on a part's slot
+const RULES = { optionParts: 'items.option_parts' };
+function emuIni() { return path.join(P().emu, 'emulator.ini'); }
+function readRules() {
+  const g = fs.existsSync(emuIni()) ? C.iniRead(emuIni()) : {};
+  const c = C.config(), out = {};
+  for (const [k, key] of Object.entries(RULES)) out[k] = typeof c[k] === 'boolean' ? c[k] : String(g[key] || '0').trim() === '1';
+  return out;
+}
+function applyRules() {
+  const c = C.config(), sets = {};
+  for (const [k, key] of Object.entries(RULES)) if (typeof c[k] === 'boolean') sets[key] = c[k] ? '1' : '0';
+  if (Object.keys(sets).length && fs.existsSync(emuIni())) C.iniSet(emuIni(), sets);
+}
+function setRule(k, on) {
+  if (!RULES[k]) throw new Error('unknown server rule ' + k);
+  C.saveConfig({ [k]: !!on });
+  applyRules();
+  log(`server rule: ${RULES[k]} = ${on ? 1 : 0}`);
+  return readRules();
+}
+
 async function startServer() {
   const p = P();
   if (serverRunning()) return;
+  try { applyRules(); } catch (e) { log('server rules:', e.message); }
   if (!emu) await readEmuConfig();
   if (await portBusy(emu.authPort)) { await stopContainers(); await sleep(1500); }
   if (await portBusy(emu.authPort)) throw new Error(`port ${emu.authPort} is already in use (another openDC server?)`);
@@ -331,6 +356,7 @@ async function startAll() {
 async function stopAll() { await stopServer(); await stopDb(); }
 
 module.exports = {
+  readRules, setRule, applyRules,
   triple, preparePython, preparePostgres, prepareRuntime, readEmuConfig, emuConfig, startDb, stopDb, dbRunning, createDb,
   cleanDump, backupDb, clientTables, startServer, stopServer, serverRunning, control, startAll, stopAll, stopContainers,
 };
