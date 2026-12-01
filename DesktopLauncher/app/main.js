@@ -217,6 +217,8 @@ const api = {
   // settings
   video: () => V.readVideo(), videoSave: (v) => V.writeVideo(v), videoRestore: () => V.restoreVideo(),
   saveConfig: (patch) => C.saveConfig(patch),
+  serverRules: () => S.readRules(),
+  setServerRule: (k, on) => S.setRule(k, on),
   // export an account (all its characters) or one character to a .json file; import one back
   async accExport(id, cid, name) {
     const data = await A.exportData(id, cid);

@@ -29,9 +29,27 @@ those); Settings > Language changes it.
     `openDC-Launcher-X.Y.Z-x86_64.AppImage` and `openDC-Launcher-X.Y.Z-Windows.zip` (the files `build.sh` makes).
     The AppImage replaces itself; on Windows a small script copies the new folder over after the launcher exits.
 - **Accounts**: list, create, delete, password, GM (`adminlist.txt`), ban, G Coin; per character: rename, level
-  (control port, server on), Mito, cars and inventory, give a car / item (control port), delete. Export an
+  (control port, server on), Mito, cars and inventory, give a car / item (control port), delete. Each field saves by
+  itself (Enter or leaving the field). Export an
   account (with all its characters) or one character to a `.json` file and import it on another install (Windows
   and Linux alike, same client only). Friends, crews, auctions and stickers are not exported.
+- **Inventory** (account > Open inventory): the game's layout (Parts, Drift Item with the Dress-Up / Tuning / Misc.
+  slots, Stickers, Auction). Drag an item onto a car slot to put it on, from the car back to take it off; a part only
+  goes on the cars it fits, the car's own parts stay with it. "In use" marks what a car wears.
+- **3D garage** (account > Garage): the character's cars with their parts, paint, neon, decals and plate, floor by
+  floor. Selling a car shows its price and its parts' (Cash items at 1 CC = 10 Mito) and sells it with or without them.
+- **More…**: auction house, GM panel (GM accounts), community, rankings, Coupon Book, licenses, production skill book,
+  Gotcha and the **Drift Shop**: the shop's rows with a 3D preview on the chosen car (paint and decal colour window,
+  aero kits, wings that fit the car, wheels, neon, plate text); checkout picks the days of each item; a V upgrade is
+  applied when bought.
+- The 3D models (garage, shop, inventory, Coupon Book, Gotcha) are read from the client's own files and drawn in the
+  launcher: an approximation, which can have bugs or missing parts. Settings > Video has their quality (low / medium
+  / high).
+- **Server** (Settings > Server): this computer, another IP (with a test), or "Search servers on the network": a UDP
+  question on port 11097 and a knock on the login ports of the local /24 list the openDC servers on the LAN. On Linux
+  the server's firewall needs those ports open (e.g. `sudo ufw allow 11097/udp` and `sudo ufw allow 11105:11151/tcp`).
+  **Option parts**: `[items] option_parts` (op_S / op_C / op_A / op_B / op_F on a part's slot), kept in the launcher's
+  settings and written into `emulator.ini` before every server start, so an emulator update doesn't reset it.
 - **Video** (Settings > Video): written straight into the client's `Data/Init/goption.ini` (resolution from 800x600
   up to the user's screen, window / fullscreen, HUD, anti-aliasing, preset and details, motion blur none / normal,
   view distance, fog, car outline). `DriftCityLauncher.ini` gets the matching `display` and `main_ui_type`.
@@ -119,5 +137,7 @@ then taken from `app/helper/`).
 - The client update check sees a new client only when the README link changes, not when the file behind the same
   link is replaced.
 - Tested by script on Linux (install steps, database, server, accounts, export / import, video, Proton search,
-  `laa.py`); played on Windows 10 and CachyOS. Not tested yet: the self-update with a real release, and the
-  launcher's DPI flag on a real high-DPI Windows screen.
+  `laa.py`); played on Windows 10 and CachyOS. Not tested yet: the self-update with a real release (the first one is
+  `launcher-v0.1.1`), and the launcher's DPI flag on a real high-DPI Windows screen.
+- Decals and stickers in the 3D views still need review: decals are placed by approximation (the client's own
+  placement rects were not found; older cars use a side projection), so some show in the wrong place or size.

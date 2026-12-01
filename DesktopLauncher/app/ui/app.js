@@ -880,6 +880,7 @@ function tabServer(el) {
       <div class="set"><div class="l"><b>${esc(T.bkAuto)}</b></div><input type="checkbox" id="bkAuto" ${c.autoBackup ? 'checked' : ''}></div>
       <div class="set"><div class="l"><b>${esc(T.srvUpd)}</b><span class="muted small" id="suRes">${esc(T.srvUpdD)}</span></div><button class="btn sm" id="suGo" ${ST.installed && !ST.busy ? '' : 'disabled'}>${esc(T.srvUpdBtn)}</button><button class="btn sm pri" id="suApply" hidden>${esc(T.updBtn)}</button></div>
       <div class="set"><div class="l"><b>${esc(T.tables)}</b><span class="muted small">${esc(T.tablesD)}</span></div><button class="btn sm" id="tbGo" ${ST.installed ? '' : 'disabled'}>${esc(T.repair)}</button></div>
+      <div class="set"><div class="l"><label for="optParts"><b>${esc(T.optParts)}</b></label><span class="muted small">${esc(T.optPartsD)}</span><span class="code">emulator.ini · [items] option_parts</span></div><input type="checkbox" id="optParts" disabled></div>
     </section></div>`;
   const save = async (patch) => { await call('saveConfig', patch); await refresh(); };
   $$('.mc', el).forEach((b) => { b.onclick = async () => { await save({ maxClients: +b.dataset.n }); render(); }; });
@@ -905,6 +906,13 @@ function tabServer(el) {
   $('#rTest').onclick = async () => { $('#rRes').textContent = T.testing; const ok = await call('testRemote', $('#rIp').value.trim()); $('#rRes').textContent = ok ? T.testOk : T.testBad; $('#rRes').className = ok ? 'ok' : 'bad'; };
   $('#og').onchange = (e) => save({ onGame: e.target.value });
   $('#bkAuto').onchange = (e) => save({ autoBackup: e.target.checked });
+  // server rules kept by the launcher (written into emulator.ini before every server start, so an update keeps them)
+  if (ST.installed) call('serverRules').then((r) => { const cb = $('#optParts'); if (cb) { cb.checked = !!r.optionParts; cb.disabled = false; } }).catch(() => {});
+  $('#optParts').onchange = async (e) => {
+    const on = e.target.checked;
+    try { await call('setServerRule', 'optionParts', on); } catch { e.target.checked = !on; return; }
+    toast((on ? T.optPartsOn : T.optPartsOff) + (ST.server ? ' ' + T.optPartsRe : ''), true);
+  };
   $('#sOn').onclick = async () => { $('#sOn').disabled = $('#sOff').disabled = true; try { await call('serverStart'); } catch { /* toast */ } await refresh(); render(); };
   $('#sOff').onclick = async () => { $('#sOn').disabled = $('#sOff').disabled = true; try { await call('serverStop'); } catch { /* toast */ } await refresh(); render(); };
   $('#bkGo').onclick = async () => { try { const f = await call('backup'); toast('✓ ' + f, true); } catch { /* toast */ } };
