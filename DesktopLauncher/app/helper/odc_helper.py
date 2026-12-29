@@ -14,6 +14,7 @@ import pg8000.dbapi as pg
 
 ID_RE = re.compile(r'^[A-Za-z0-9_.-]{1,32}$')
 NAME_RE = re.compile(r'^[A-Za-z0-9_]{2,16}$')
+BOT_NAME_RE = re.compile(r'^[A-Za-z0-9_]{3,12}$')     # the emulator's botmake.NAME_RE
 
 
 def connect(d):
@@ -64,8 +65,54 @@ def car_names():
 # auctions and stickers stay behind (they point at other players or at shared data).
 CHAR_TABLES = ['skid_character_tb', 'skid_car_tb', 'skid_item_tb', 'skid_vsitem_tb', 'skid_quest_tb', 'skid_instant_tb',
                'skid_playmode_tb', 'skid_couponvalue_tb', 'skid_couponstamp_tb', 'skid_couponparamvalue_tb',
-               'skid_auctionmileage_tb']
+               'skid_auctionmileage_tb', 'skid_botparty_tb']
+# the bots kept in the character's party (the emulator's game/bots.py PARTY_SQL, the bot window's "Ativado"): by the
+# bots' names, so on another install the bots of the same names come with the character
+BOTPARTY_SQL = """CREATE TABLE IF NOT EXISTS SKID_BOTPARTY_TB(SERVERID numeric(18,0) NOT NULL, CID numeric(18,0) NOT NULL,
+ SLOT int NOT NULL, BOTNAME varchar(32) NOT NULL, PRIMARY KEY(SERVERID,CID,SLOT))"""
 FORMAT = 'opendc-export'
+# the runner's bots go with him (user 2026-12-28: "os bots da party, bots do jogador, queria que ficasse junto com o
+# corredor quando exportar o save"): the bots he made (SKID_BOTMADE_TB) and the ones kept in his party, each with its
+# rows of CHAR_TABLES, its kept cars (SKID_BOTCAR_TB) and its stat points (the emulator's bot_stats.json), under the
+# character's "_bots" (older launchers ignore it). Import: each bot is made again as a new bot character ('_bot<n>');
+# a name taken here (by a player or a bot) is asked for like a runner's (import_check "taken"; user 2026-12-28: "se
+# tiver bot com mesmo nome no servidor pede para trocar e cria novo bots"); the runner's party follows the new name.
+# An account holds at most CHARS_MAX runners (user 2026-12-28).
+CHARS_MAX = 3
+BOTMADE_SQL = """CREATE TABLE IF NOT EXISTS SKID_BOTMADE_TB(SERVERID numeric(18,0) NOT NULL, CID numeric(18,0) NOT NULL,
+ BCID numeric(18,0) NOT NULL, CDATE timestamp NOT NULL DEFAULT now(), PRIMARY KEY(SERVERID,BCID))"""
+BOTCAR_SQL = """CREATE TABLE IF NOT EXISTS SKID_BOTCAR_TB(SERVERID numeric(18,0) NOT NULL, BCID numeric(18,0) NOT NULL,
+ CARID numeric(18,0) NOT NULL, CARTYPE integer NOT NULL, PRIMARY KEY(SERVERID,BCID,CARID))"""
+BOT_STATS = 'bot_stats.json'                    # the emulator's botstats.FILE (the helper runs in the Emulator folder)
+BOT_STATS_IMPORT = 'bot_stats_import.json'      # stats of imported bots: botstats takes them in at its next load
+BOT_PREFIX = '_bot'
+
+
+def team_mark(one, mark):
+    """A crew's mark picture as crews.mark_data finds it: an uploaded one in SKID_IMAGE_TB (IMGID = TMARKID), else the
+    built-in marks 1-10 (the client's Data_US/gameui/teammark, copied to <server_data>/teammark by sync_data).
+    -> {'type': 'bmp' | 'jpeg' | 'png' | 'dds', 'b64': ...} or None."""
+    import base64
+    data = b''
+    try:
+        if one("SELECT 1 FROM information_schema.tables WHERE lower(table_name) = 'skid_image_tb'"):
+            r = one('SELECT imgdata FROM skid_image_tb WHERE imgid = %s', (mark,))
+            data = bytes(r[0] or b'') if r else b''
+    except Exception:
+        data = b''
+    if not data:
+        for base in ('server_data_2016', 'server_data'):
+            try:
+                with open(os.path.join(base, 'teammark', f'{max(1, min(mark, 99)):02d}'), 'rb') as f:
+                    data = f.read()
+                break
+            except OSError:
+                continue
+    if not data:
+        return None
+    kind = 'bmp' if data[:2] == b'BM' else 'jpeg' if data[:2] == b'\xff\xd8' else 'png' if data[:4] == b'\x89PNG' \
+        else 'dds' if data[:4] == b'DDS ' else 'gif' if data[:3] == b'GIF' else ''
+    return {'type': kind, 'b64': base64.b64encode(data).decode()} if kind else None
 
 
 def plain(v):
@@ -112,8 +159,91 @@ def main():
         cols = [c[0] for c in cur.description]
         return [{k: plain(v) for k, v in zip(cols, r)} for r in cur.fetchall()]
 
-    def export_char(cid):
-        return {t: table_rows(t, 'serverid = %s AND cid = %s', (sid, cid)) for t in CHAR_TABLES}
+    def export_char(cid, with_bots=True):
+        out = {t: table_rows(t, 'serverid = %s AND cid = %s', (sid, cid)) for t in CHAR_TABLES}
+        if with_bots:
+            out['_bots'] = export_bots(cid)
+        return out
+
+    def bot_stats():
+        try:
+            with open(BOT_STATS, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def export_bots(cid):
+        """The runner's bots: made by him, or kept in his party (by name)."""
+        cur.execute(BOTMADE_SQL)
+        cur.execute(BOTCAR_SQL)
+        made = {int(r[0]) for r in rows('SELECT bcid FROM skid_botmade_tb WHERE serverid = %s AND cid = %s', (sid, cid))}
+        kept = {int(r[0]) for r in rows("""SELECT c.cid FROM skid_botparty_tb p JOIN skid_character_tb c
+                 ON c.serverid = p.serverid AND c.ucname = UPPER(p.botname) AND c.state = 'P'
+                 WHERE p.serverid = %s AND p.cid = %s AND c.memberid LIKE %s""", (sid, cid, BOT_PREFIX + '%'))}
+        stats = bot_stats()
+        out = []
+        for b in sorted(made | kept):
+            if not one("SELECT 1 FROM skid_character_tb WHERE serverid = %s AND cid = %s AND state = 'P'", (sid, b)):
+                continue
+            out.append({'made': b in made, 'rows': export_char(b, False),
+                        'botcar': table_rows('skid_botcar_tb', 'serverid = %s AND bcid = %s', (sid, b)),
+                        'stats': stats.get(f'{sid}:{b}')})
+        return out
+
+    def next_bot_member():
+        nums = [0]
+        for (m,) in rows('SELECT memberid FROM skid_character_tb WHERE serverid = %s AND memberid LIKE %s',
+                         (sid, '%' + BOT_PREFIX + '%')):
+            tail = str(m).split(BOT_PREFIX, 1)[-1]
+            if tail.isdigit():
+                nums.append(int(tail))
+        return f'{BOT_PREFIX}{max(nums) + 1}'
+
+    def import_bots(owner, bots_, stats_out, renames):
+        """The runner's bots of a file into this install, made again -> {old name: name here} for the renamed ones;
+        or {'error': ..., 'name': ...}."""
+        cur.execute(BOTMADE_SQL)
+        cur.execute(BOTCAR_SQL)
+        names = {}
+        for b in bots_ or []:
+            data = b.get('rows') or {}
+            if not data.get('skid_character_tb'):
+                continue
+            old = str(data['skid_character_tb'][0]['cname'])
+            name = renames.get(old) or old
+            if not BOT_NAME_RE.match(name):
+                return {'error': 'bad_name', 'name': old}
+            if name_taken(name):
+                return {'error': 'name_taken', 'name': old}
+            bcid = import_char(data, next_bot_member(), name, False)
+            for r in b.get('botcar') or []:
+                insert('skid_botcar_tb', dict(r, serverid=sid, bcid=bcid))
+            if b.get('stats') is not None:
+                stats_out[f'{sid}:{bcid}'] = b['stats']
+            if b.get('made'):
+                cur.execute('INSERT INTO skid_botmade_tb (serverid, cid, bcid) VALUES (%s, %s, %s)'
+                            ' ON CONFLICT (serverid, bcid) DO NOTHING', (sid, owner, bcid))
+            for a, f2 in ((owner, bcid), (bcid, owner)):    # friends both ways, as botmake makes them
+                if not one('SELECT 1 FROM skid_friend_tb WHERE serverid = %s AND cid = %s AND fcid = %s', (sid, a, f2)):
+                    cur.execute("INSERT INTO skid_friend_tb (serverid, cid, fcid, fstate) VALUES (%s, %s, %s, 'F')",
+                                (sid, a, f2))
+            if name != old:
+                names[old] = name
+                cur.execute('UPDATE skid_botparty_tb SET botname = %s WHERE serverid = %s AND cid = %s AND botname = %s',
+                            (name, sid, owner, old))
+        return names
+
+    def save_bot_stats(stats_out):
+        if not stats_out:
+            return
+        try:
+            with open(BOT_STATS_IMPORT, encoding='utf-8') as f:
+                pending = json.load(f)
+        except (OSError, ValueError):
+            pending = {}
+        pending.update(stats_out)
+        with open(BOT_STATS_IMPORT, 'w', encoding='utf-8') as f:
+            json.dump(pending, f, separators=(',', ':'))
 
     def name_taken(name):
         return bool(one("SELECT 1 FROM skid_character_tb WHERE serverid = %s AND ucname = UPPER(%s) AND state <> 'D'", (sid, name)))
@@ -149,6 +279,8 @@ def main():
             return 'other_client'
         return None
 
+    if cmd in ('export', 'import'):
+        cur.execute(BOTPARTY_SQL)
     if cmd == 'export':
         member = req.get('id', '')
         acc = one('SELECT 1 FROM meusermt WHERE memberid = %s', (member,))
@@ -174,7 +306,10 @@ def main():
         if bad:
             return {'ok': False, 'error': bad}
         names = [str(c['skid_character_tb'][0]['cname']) for c in f['chars'] if c.get('skid_character_tb')]
-        info = {'kind': f['kind'], 'names': names, 'taken': [n for n in names if name_taken(n)]}
+        bot_names = [str(b['rows']['skid_character_tb'][0]['cname']) for c in f['chars'] for b in c.get('_bots') or []
+                     if (b.get('rows') or {}).get('skid_character_tb')]
+        info = {'kind': f['kind'], 'names': names, 'bots': bot_names,
+                'taken': [n for n in names + bot_names if name_taken(n)]}
         if f['kind'] == 'account':
             mid = str(f['account']['meusermt'][0]['memberid'])
             info.update(id=mid, exists=bool(one('SELECT 1 FROM meusermt WHERE memberid = %s', (mid,))))
@@ -201,7 +336,12 @@ def main():
             if not one('SELECT 1 FROM meusermt WHERE memberid = %s', (member,)):
                 return {'ok': False, 'error': 'no_account'}
             gm = member.lower() in {a.lower() for a in admins(adm)}
-        done = []
+        have = int(one("SELECT count(*) FROM skid_character_tb WHERE serverid = %s AND memberid = %s AND state <> 'D'",
+                       (sid, member))[0])
+        if have + sum(1 for c in f['chars'] if c.get('skid_character_tb')) > CHARS_MAX:
+            con.rollback()
+            return {'ok': False, 'error': 'char_limit'}
+        done, bot_names, stats_out = [], {}, {}
         for c in f['chars']:
             if not c.get('skid_character_tb'):
                 continue
@@ -213,12 +353,18 @@ def main():
             if name_taken(name):
                 con.rollback()
                 return {'ok': False, 'error': 'name_taken', 'name': old}
-            import_char(c, member, name, gm)
+            new_cid = import_char(c, member, name, gm)
             done.append(name)
+            got = import_bots(new_cid, c.get('_bots'), stats_out, renames)
+            if 'error' in got:
+                con.rollback()
+                return {'ok': False, 'error': got['error'], 'name': got['name']}
+            bot_names.update(got)
         if f['kind'] == 'account' and gm:
             set_admin(adm, member, True)
         con.commit()
-        return {'id': member, 'chars': done}
+        save_bot_stats(stats_out)
+        return {'id': member, 'chars': done, 'bots_renamed': bot_names}
 
     member = req.get('id', '')
     if cmd == 'create':
@@ -236,8 +382,27 @@ def main():
         con.commit()
         return {}
 
-    if not one('SELECT 1 FROM meusermt WHERE memberid = %s', (member,)):
+    # a bot's cars and inventory (odc_bots), and the runner's More pages / the auction for a bot (the bot window's
+    # "Mais...", user 2026-12-07: "queria que estivesse tudo funcionando")
+    bot_acc = member.startswith('_bot') and (cmd in ('char', 'inv', 'inv_do', 'char_stats') or cmd.startswith('more_')
+                                             or cmd.startswith('auc_'))
+    if not bot_acc and not one('SELECT 1 FROM meusermt WHERE memberid = %s', (member,)):
         return {'ok': False, 'error': 'no_account'}
+
+    if cmd.startswith('bots_'):                     # the bots menu (odc_bots.py): the player's character and its bots
+        cid = int(req.get('cid', 0))
+        if cmd != 'bots_all' and not one("SELECT 1 FROM skid_character_tb WHERE serverid = %s AND cid = %s AND memberid = %s"
+                                         " AND state <> 'D'", (sid, cid, member)):
+            return {'ok': False, 'error': 'no_char'}
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import odc_bots
+        gm = member.lower() in {a.lower() for a in admins(adm)}
+        r = odc_bots.run(cmd, req, sid, cid, cur, rows, one, gm)
+        if r.get('error'):
+            con.rollback()
+            return {'ok': False, 'error': r['error']}
+        con.commit()
+        return r
 
     if cmd == 'account':
         valid, joined = one('SELECT valid, joindate FROM meusermt WHERE memberid = %s', (member,))
@@ -306,12 +471,13 @@ def main():
                      for i, it, n, s, cr in rows("""SELECT invenidx, itemid, stacknum, state, carid FROM skid_item_tb
                          WHERE serverid = %s AND cid = %s ORDER BY invenidx LIMIT 300""", (sid, cid))]
             extra = one('SELECT km, playtime, teamid, avatar, guildtype FROM skid_character_tb WHERE serverid = %s AND cid = %s', (sid, cid)) or (0, 0, -1, 1, 0)
-            team = None
+            team, mark = None, None
             if int(extra[2] or -1) > 0:
-                t = one('SELECT teamname FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, int(extra[2])))
+                t = one('SELECT teamname, tmarkid FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, int(extra[2])))
                 team = str(t[0]) if t else None
+                mark = team_mark(one, int(t[1] or 1)) if t else None
             return {'char': {'cid': cid, 'name': str(ch[0]), 'level': int(ch[1]), 'mito': int(ch[2]), 'cars': cars, 'items': items,
-                             'km': int(extra[0] or 0), 'playtime': int(extra[1] or 0), 'team': team,
+                             'km': int(extra[0] or 0), 'playtime': int(extra[1] or 0), 'team': team, 'team_mark': mark,
                              'avatar': int(extra[3] or 0), 'side': 'roo' if int(extra[4] or 0) == 1 else 'omd'}}
         if cmd == 'rename':
             new = req.get('name', '')

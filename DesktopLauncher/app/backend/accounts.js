@@ -7,7 +7,14 @@ const S = require('./server');
 let helperPath = null;
 function setHelper(p) { helperPath = p; }
 
+// "Outro IP" with this computer let in by the host (members.js): the host's database and server
+const MB = () => require('./members');
+
 async function helper(cmd, args = {}) {
+  if (MB().remoteOn()) return MB().rhelper(cmd, args);
+  return localHelper(cmd, args);
+}
+async function localHelper(cmd, args = {}) {
   const p = C.P();
   if (!(await S.dbRunning())) await S.startDb();
   const e = S.emuConfig();
@@ -59,6 +66,11 @@ async function models(cars, garage = true, bgm = 'garage') {
 }
 
 async function control(line) {
+  if (MB().remoteOn()) {
+    const r = await MB().rcontrol(line);
+    if (!r.ok) throw new Error(r.text);
+    return r.text;
+  }
   if (!S.serverRunning()) throw new Error('server_off');
   const r = await S.control(line);
   if (!r.ok) throw new Error(r.text);
@@ -66,7 +78,10 @@ async function control(line) {
 }
 
 module.exports = {
-  setHelper,
+  setHelper, localHelper,
+  // this computer's own accounts while it plays on another one (Contas: "Contas deste computador", import to the host)
+  localList: () => localHelper('accounts').then((r) => r.accounts),
+  localExport: (id) => localHelper('export', { id, cid: null, client: C.config().client }).then((r) => r.data),
   list: () => helper('accounts').then((r) => r.accounts),
   get: (id) => helper('account', { id }).then((r) => r.account),
   create: (id, password, gm) => helper('create', { id, password, gm }),
@@ -80,12 +95,13 @@ module.exports = {
   charDelete: (id, cid) => helper('char_delete', { id, cid }),
   carDelete: (id, cid, car) => helper('car_delete', { id, cid, car }),
   itemDelete: (id, cid, slot, count) => helper('item_delete', { id, cid, slot, count }),
-  inv: (id, cid) => helper('inv', { id, cid }).then((r) => r.inv),
+  inv: (id, cid, fix) => helper('inv', { id, cid, fix: !!fix }).then((r) => r.inv),
   icons,
   models,
   invDo: (id, cid, args) => helper('inv_do', Object.assign({}, args, { id, cid })),
   auc: (cmd, id, cid, args) => helper('auc_' + cmd, Object.assign({}, args, { id, cid })),
   more: (cmd, id, cid, args) => helper('more_' + cmd, Object.assign({}, args, { id, cid })),
+  bots: (cmd, id, cid, args) => helper('bots_' + cmd, Object.assign({}, args, { id, cid })),
   mito: (id, cid, mito) => helper('char_stats', { id, cid, mito }),
   exportData: (id, cid) => helper('export', { id, cid: cid || null, client: C.config().client }).then((r) => r.data),
   importCheck: (data) => helper('import_check', { data }).then((r) => r.info),

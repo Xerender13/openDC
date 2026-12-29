@@ -62,6 +62,24 @@ const Loading = (() => {
 
 async function call(fn, ...a) { try { return await window.odc[fn](...a); } catch (e) { toast(errText(e)); throw e; } }
 
+// a crew mark (helper team_mark: an uploaded JPEG / the built-in BMP or DDS) as an <img> source; cached by its bytes
+const MARKS = new Map();
+function crewMarkSrc(m) {
+  if (!m || !m.b64) return '';
+  if (MARKS.has(m.b64)) return MARKS.get(m.b64);
+  let src = '';
+  try {
+    if (m.type === 'dds') {
+      const img = DDS.decode(Uint8Array.from(atob(m.b64), (ch) => ch.charCodeAt(0)));
+      const cv = document.createElement('canvas'); cv.width = img.w; cv.height = img.h;
+      cv.getContext('2d').putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+      src = cv.toDataURL();
+    } else src = `data:image/${m.type};base64,${m.b64}`;
+  } catch { src = ''; }
+  MARKS.set(m.b64, src);
+  return src;
+}
+
 function setLang(l) {
   L = window.TX[l] ? l : 'pt'; T = window.TX[L];
   document.documentElement.lang = { pt: 'pt-BR', en: 'en', ru: 'ru' }[L];
@@ -83,11 +101,20 @@ function renderStatus() {
   };
   line(ST.db, T.dbOn, T.dbOff, '#dotDb', '#txtDb');
   line(ST.server, T.srvOn, T.srvOff, '#dotSrv', '#txtSrv');
+
   // keep the panel moving while a start / stop runs (the backend only reports its begin and end)
   if ((ST.busy === 'start' || ST.busy === 'stop') && !renderStatus.poll) {
     renderStatus.poll = setInterval(async () => { try { ST = await window.odc.state(); } catch { /* next tick */ } renderStatus(); if (page === 'home') renderHomeDynamic(); }, 1000);
   } else if (!(ST.busy === 'start' || ST.busy === 'stop') && renderStatus.poll) { clearInterval(renderStatus.poll); renderStatus.poll = null; }
   $('#txtCli').textContent = ST.installed ? t('cliOn', { c: ST.client, p: ST.port || (ST.client === '2011' ? 11005 : 11105) }) : T.cliOff;
+  if (ST.members && ST.members.remote) {       // "Outro IP": the host's server (Membros)
+    const r = ST.members.remote;
+    const h = r.host || r.ip || '?', cls = 'dot' + (r.status === 'ok' ? ' on' : r.status === 'pending' ? ' wait' : '');
+    const why = r.status === 'ok' ? '' : ' · ' + (r.status === 'pending' ? T.mbWaiting : r.status === 'blocked' ? T.mbBlocked : T.stNoAnswer);
+    $('#dotSrv').className = cls; $('#txtSrv').textContent = t('stConnTo', { h }) + why;
+    $('#dotDb').className = cls; $('#txtDb').textContent = t('stDbOf', { h });
+    $('#txtCli').textContent = t('stCliAt', { c: ST.client, ip: r.ip + ':' + (ST.cfg.remotePort || (ST.client === '2011' ? 11005 : 11105)) });
+  }
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.page === page));
 }
 async function refresh() { ST = await window.odc.state(); renderStatus(); }
@@ -95,7 +122,7 @@ async function refresh() { ST = await window.odc.state(); renderStatus(); }
 // ---------- pages ----------
 function render() {
   const m = $('#main');
-  const f = { home: pageHome, notes: pageNotes, accounts: pageAccounts, settings: pageSettings, mods: pageMods }[page];
+  const f = { home: pageHome, notes: pageNotes, map: window.pageMap || pageHome, accounts: pageAccounts, members: window.pageMembers || pageHome, settings: pageSettings, mods: pageMods }[page];
   m.innerHTML = '';
   f(m);
   renderStatus();
@@ -318,25 +345,51 @@ function pageNotes(m) {
 
 // ---- accounts ----
 function pageAccounts(m) {
-  m.innerHTML = `<div class="page"><div class="h1row"><h1>${esc(T.accTitle)}</h1><span class="muted" style="font-size:13px">${esc(T.accSub)}</span><div class="grow"></div>
-    <button class="btn" id="impAcc" ${ST.installed ? '' : 'disabled'}>${esc(T.imp)}</button><button class="btn pri" id="newAcc" ${ST.installed ? '' : 'disabled'}>${esc(T.newAcc)}</button></div><div class="scroll" id="accs"></div></div>`;
-  if (!ST.installed) { $('#accs').innerHTML = `<div class="empty">${esc(T.needInstall)}</div>`; return; }
+  // "Outro IP" (Membros, 2026-12-28): the host's accounts (seen, opened; cars and items), this computer's own below
+  const RM = window.isRemote && window.isRemote();
+  const can = RM ? window.remoteOk() : ST.installed;
+  m.innerHTML = `<div class="page"><div class="h1row"><h1>${esc(T.accTitle)}</h1><span class="muted" style="font-size:13px">${esc(RM ? t('accHost', { h: window.remoteHost() }) : T.accSub)}</span><div class="grow"></div>
+    <button class="btn" id="impAcc" ${can ? '' : 'disabled'}>${esc(T.imp)}</button><button class="btn pri" id="newAcc" ${can ? '' : 'disabled'}>${esc(T.newAcc)}</button></div><div class="scroll" id="accs"></div></div>`;
+  if (RM && !can) { $('#accs').innerHTML = `<div class="empty">${esc(T.accRemoteWait)}</div>`; return; }
+  if (!RM && !ST.installed) { $('#accs').innerHTML = `<div class="empty">${esc(T.needInstall)}</div>`; return; }
   $('#newAcc').onclick = openNewAccount;
   $('#impAcc').onclick = openImport;
-  $('#accs').textContent = ST.db ? T.loading : T.dbStarting;
+  $('#accs').textContent = ST.db || RM ? T.loading : T.dbStarting;
   window.odc.accList().then((list) => {
     refresh();
     const el = $('#accs'); if (!el) return;
-    if (!list.length) { el.innerHTML = `<div class="empty">${esc(T.noAcc)}</div>`; return; }
-    el.innerHTML = `<table><thead><tr><th>${esc(T.colId)}</th><th>${esc(T.colRunners)}</th><th>${esc(T.colCoin)}</th><th>${esc(T.colJoined)}</th><th></th></tr></thead><tbody>
+    el.innerHTML = '';
+    if (RM) localAccounts(el);
+    if (!list.length) { el.insertAdjacentHTML('afterbegin', `<div class="empty">${esc(T.noAcc)}</div>`); return; }
+    el.insertAdjacentHTML('afterbegin', `<table><thead><tr><th>${esc(T.colId)}</th><th>${esc(T.colRunners)}</th><th>${esc(T.colCoin)}</th><th>${esc(T.colJoined)}</th><th></th></tr></thead><tbody>
       ${list.map((a) => `<tr><td><b>${esc(a.id)}</b>${a.gm ? `<span class="badge gm">${esc(T.gm)}</span>` : ''}${a.banned ? `<span class="badge ban">${esc(T.banned)}</span>` : ''}</td>
         <td>${a.chars}</td><td>${a.coin.toLocaleString()}</td><td class="muted">${esc(a.joined)}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn-open" data-edit="${esc(a.id)}">${esc(T.open)}</button> &nbsp; <button class="linkbtn" data-exp="${esc(a.id)}">${esc(T.expAcc)}</button> &nbsp; <button class="linkbtn red" data-del="${esc(a.id)}">${esc(T.del)}</button></td></tr>`).join('')}
-      </tbody></table>`;
+        <td style="text-align:right;white-space:nowrap"><button class="btn-open" data-edit="${esc(a.id)}">${esc(T.open)}</button> &nbsp; <button class="linkbtn" data-exp="${esc(a.id)}">${esc(T.expAcc)}</button>${RM ? '' : ` &nbsp; <button class="linkbtn red" data-del="${esc(a.id)}">${esc(T.del)}</button>`}</td></tr>`).join('')}
+      </tbody></table>`);
     $$('[data-edit]', el).forEach((b) => b.onclick = () => openEdit(b.dataset.edit));
     $$('[data-del]', el).forEach((b) => b.onclick = () => openDelete(b.dataset.del));
     $$('[data-exp]', el).forEach((b) => b.onclick = () => doExport(b.dataset.exp));
   }).catch((e) => { const el = $('#accs'); if (el) el.textContent = t('loadFail', { e: errText(e) }); });
+}
+
+// "Outro IP": this computer's own accounts, each sent to the host as a copy (the import dialog; he accepts it)
+function localAccounts(el) {
+  const box = document.createElement('section');
+  box.className = 'acc-local';
+  box.innerHTML = `<h2 class="mb-h">${esc(T.accLocal)}</h2><div class="muted small">${esc(t('accLocalD', { h: window.remoteHost() }))}</div><div id="accLocal">${esc(T.loading)}</div>`;
+  el.appendChild(box);
+  window.odc.localAccList().then((list) => {
+    const l = $('#accLocal'); if (!l) return;
+    if (!ST.installed) { l.innerHTML = `<div class="muted small">${esc(T.accLocalOff)}</div>`; return; }
+    if (!list.length) { l.innerHTML = `<div class="muted small">${esc(T.accNoLocal)}</div>`; return; }
+    l.innerHTML = `<table><tbody>${list.map((a) => `<tr><td><b>${esc(a.id)}</b></td><td>${a.chars}</td><td class="muted">${esc(a.joined)}</td>
+      <td style="text-align:right"><button class="btn sm" data-send="${esc(a.id)}">${esc(T.accSend)}</button></td></tr>`).join('')}</tbody></table>`;
+    $$('[data-send]', l).forEach((b) => b.onclick = async () => {
+      let info;
+      try { info = await call('localImportOpen', b.dataset.send); } catch { return; }
+      openImport(info);
+    });
+  }).catch((e) => { const l = $('#accLocal'); if (l) l.textContent = t('loadFail', { e: errText(e) }); });
 }
 
 function openNewAccount() {
@@ -344,14 +397,18 @@ function openNewAccount() {
     <label class="field">${esc(T.id)}<input type="text" id="naId" maxlength="32" autocomplete="off"></label>
     <label class="field">${esc(T.pw)}<input type="password" id="naPw" maxlength="63"></label>
     <label class="field">${esc(T.pw2)}<input type="password" id="naPw2" maxlength="63"></label>
-    <label class="inl" style="font-size:13px"><input type="checkbox" id="naGm">${esc(T.makeGm)}</label>
+    <label class="inl" style="font-size:13px${window.isRemote && window.isRemote() ? ';display:none' : ''}"><input type="checkbox" id="naGm">${esc(T.makeGm)}</label>
     <div class="foot"><span class="bad" id="naErr"></span><button class="btn" id="naNo">${esc(T.cancel)}</button><button class="btn pri" id="naGo">${esc(T.create)}</button></div></div>`);
   $('#naId').focus();
   $('#naNo').onclick = closeModal;
   $('#naGo').onclick = async () => {
     const id = $('#naId').value.trim(), pw = $('#naPw').value;
     if (pw !== $('#naPw2').value) { $('#naErr').textContent = T.pwMismatch; return; }
-    try { await window.odc.accCreate(id, pw, $('#naGm').checked); closeModal(); render(); }
+    try {
+      const r = await window.odc.accCreate(id, pw, $('#naGm').checked);
+      closeModal(); render();
+      if (r && r.requested) toast(t('reqSent', { h: window.remoteHost() }), true);
+    }
     catch (e) { $('#naErr').textContent = errText(e); }
   };
 }
@@ -408,29 +465,58 @@ async function doExport(id, cid, name) {
   try { const f = await call('accExport', id, cid || null, name || null); if (f) toast(t('expDone', { f }), true); } catch { /* toast */ }
 }
 
-async function openImport() {
-  let info;
-  try { info = await call('accImportOpen'); } catch { return; }
+const CHARS_MAX = 3;      // runners an account (the helper's CHARS_MAX)
+
+// pre: an import's check made elsewhere (an account of this computer sent to the host; a member's request on the host);
+// how: { title, go, run(opts) } (the host accepting a member's import)
+async function openImport(pre, how) {
+  let info = pre && pre.names ? pre : null;
+  if (!info) { try { info = await call('accImportOpen'); } catch { return; } }
   if (!info) return;
+  how = how || {};
   let accs = [];
   if (info.kind === 'char') { try { accs = await call('accList'); } catch { return; } if (!accs.length) { toast(T.noAcc); return; } }
-  modal(`<div class="dlg" role="dialog" aria-label="${esc(T.impTitle)}"><h2>${esc(T.impTitle)}</h2>
+  modal(`<div class="dlg" role="dialog" aria-label="${esc(how.title || T.impTitle)}"><h2>${esc(how.title || T.impTitle)}</h2>
     <div class="muted small">${esc(info.file)}</div>
     <div style="font-size:14px;line-height:1.5">${info.kind === 'account' ? esc(t('impAcc', { id: info.id, n: info.names.length })) : esc(T.impChar)}<br><b>${esc(info.names.join(', ') || T.none)}</b></div>
     ${info.kind === 'account' && info.exists ? `<label class="field">${esc(t('impExists', { id: info.id }))}<input type="text" id="impId" maxlength="32"></label>` : ''}
-    ${info.kind === 'char' ? `<label class="field">${esc(T.impTo)}<select id="impTo">${accs.map((a) => `<option value="${esc(a.id)}">${esc(a.id)}</option>`).join('')}</select></label>` : ''}
-    ${info.taken.map((n, i) => `<label class="field">${esc(t('impTaken', { n }))}<input type="text" data-old="${esc(n)}" id="impN${i}" maxlength="16"></label>`).join('')}
+    ${info.kind === 'char' ? `<label class="field">${esc(T.impTo)}<select id="impTo">${accs.map((a) => { const free = Math.max(0, CHARS_MAX - a.chars);
+      return `<option value="${esc(a.id)}" data-free="${free}" style="color:${free ? '#E8ECF2' : '#ff5c5c'};background:#14181F">${esc(a.id)} · ${esc(free ? t('impFree', { n: free }) : T.impFull)}</option>`; }).join('')}</select></label>
+      <div class="bad small" id="impFullNote" style="display:none">${esc(T.impFullNote)}</div>` : ''}
+    <div id="impNames">${info.taken.map((n, i) => `<label class="field">${esc(t('impTaken', { n }))}<input type="text" data-old="${esc(n)}" id="impN${i}" maxlength="16"></label>`).join('')}</div>
     <div class="muted small" style="line-height:1.5">${esc(T.expNote)}</div>
-    <div class="foot"><span class="bad" id="impErr"></span><button class="btn" id="impNo">${esc(T.cancel)}</button><button class="btn pri" id="impGo">${esc(T.impGo)}</button></div></div>`);
+    <div class="foot"><span class="bad" id="impErr"></span><button class="btn" id="impNo">${esc(T.cancel)}</button><button class="btn pri" id="impGo">${esc(how.go || T.impGo)}</button></div></div>`);
   $('#impNo').onclick = closeModal;
+  if (info.opts && info.opts.new_id && $('#impId')) $('#impId').value = info.opts.new_id;      // the member's answers
+  if (info.opts && info.opts.names) $$('[data-old]').forEach((el) => { if (info.opts.names[el.dataset.old]) el.value = info.opts.names[el.dataset.old]; });
+  if (info.opts && info.opts.id && $('#impTo')) $('#impTo').value = info.opts.id;
+  // the account's free places (user 2026-12-28: "da frente nome da conta vai aparecer vagas livre ... caso nao tenha ele
+  // fica vermelho e o resto ... vai ficar cinza como fosse inativo"): an account without one greys the names and Import
+  // (the select's red would colour the open list's other accounts too: each option has its own colour; 2026-12-28 20:13)
+  const fullCheck = () => {
+    const sel = $('#impTo'); if (!sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    const full = !!opt && Number(opt.dataset.free) < info.names.length;
+    sel.style.color = full ? '#ff5c5c' : '';
+    $('#impFullNote').style.display = full ? '' : 'none';
+    const box = $('#impNames'); box.style.opacity = full ? '0.4' : ''; box.style.pointerEvents = full ? 'none' : '';
+    $$('#impNames input').forEach((el) => { el.disabled = full; });
+    $('#impGo').disabled = full;
+  };
+  if ($('#impTo')) { $('#impTo').onchange = fullCheck; fullCheck(); }
   $('#impGo').onclick = async () => {
     const names = {};
     $$('[data-old]').forEach((el) => { if (el.value.trim()) names[el.dataset.old] = el.value.trim(); });
     const opts = { names };
     if ($('#impId')) opts.new_id = $('#impId').value.trim();
     if ($('#impTo')) opts.id = $('#impTo').value;
-    try { await window.odc.accImport(opts); closeModal(); toast(T.impDone, true); render(); }
-    catch (e) { $('#impErr').textContent = errText(e); }
+    try {
+      if (how.run) { await how.run(opts); closeModal(); toast(T.impDone, true); return; }
+      const r = await window.odc.accImport(opts);
+      closeModal();
+      toast(r && r.requested ? t('reqSent', { h: window.remoteHost() }) : T.impDone, true);
+      render();
+    } catch (e) { $('#impErr').textContent = errText(e); }
   };
 }
 
@@ -439,9 +525,9 @@ async function openEdit(id) {
   const load = async () => { acc = await call('accGet', id); if (acc.chars.length && !acc.chars.find((c) => c.cid === sel)) sel = acc.chars[0].cid; if (!acc.chars.length) sel = null; };
   const loadChar = async () => { ch = sel ? await call('charGet', id, sel) : null; };
   try { await load(); await loadChar(); } catch { return; }
-  let note = '';
+  let note = '', botsOn = null;     // botsOn: the Bots mod on (Mods), null until asked
   // the character's own portrait (User Info picture of its avatar 1-8, OMD or ROO side)
-  const faceKey = () => (ch ? `face:${ch.side || 'omd'}${((Math.max(1, ch.avatar || 1) - 1) % 8) + 1}` : '');
+  const faceKey = () => (ch ? `face:${ch.side || 'omd'}${[1, 5, 2, 6, 3, 7, 4, 8][Math.max(0, ch.avatar || 0) % 8]}` : '');
   const getFace = () => { if (ch) loadIcons([faceKey()]).then((n) => { if (n && document.querySelector('.dlg.ed')) draw(); }); };
   const draw = () => {
     const c = acc.chars.find((x) => x.cid === sel);
@@ -457,6 +543,8 @@ async function openEdit(id) {
           <label class="field">${esc(T.newPw)}<input type="password" id="ePw" maxlength="63" placeholder="${esc(T.pwKeep || '')}"></label>
           <label class="inl small"><input type="checkbox" id="eGm" ${acc.gm ? 'checked' : ''}>${esc(T.gmOn)}</label>
           <div class="grow"></div>
+          <button class="ed-big" id="eBots" ${acc.chars.length && botsOn !== false ? '' : 'disabled'} title="${esc(botsOn === false ? T.edBotsOff : '')}">${esc(T.edBots)}</button>
+          ${botsOn === false ? `<span class="muted small" style="margin-top:-4px">${esc(T.edBotsOff)}</span>` : ''}
           <button class="ed-big" id="eAuc" ${acc.chars.length ? '' : 'disabled'}>${esc(T.edAuction)}</button>
           <button class="ed-big" id="eMore" ${acc.chars.length ? '' : 'disabled'}>${esc(T.edMore)}</button>
           ${acc.gm ? `<button class="ed-gm" id="eGmp"><span>GM</span>${esc(T.edGmPanel)}</button>` : ''}
@@ -465,19 +553,20 @@ async function openEdit(id) {
         <section class="ed-right">
           <div class="inl"><span class="sec">${esc(T.runners)}</span>${acc.chars.map((x) => `<button class="chip${x.cid === sel ? ' on' : ''}" data-cid="${x.cid}">${esc(x.name)}</button>`).join('')}<span class="grow"></span>
             ${c ? `<button class="btn sm" id="cExp">${esc(T.expChar)}</button><button class="btn danger sm" id="cDel">${esc(T.delRunner)}</button>` : ''}</div>
-          ${c && ch ? `<div class="ed-card">
+          ${c && ch ? `<div class="ed-card${ch.side === 'roo' ? ' roo' : ''}">
             <div class="ed-card-h"><b>${esc(T.myInfo)}</b><span>${esc(c.name)}</span></div>
             <div class="ed-card-b"><div class="ed-ava" aria-hidden="true">${ICONS.get(faceKey()) ? `<img src="${ICONS.get(faceKey())}" alt="">` : '<svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="12"/><path d="M10 60c2-14 11-20 22-20s20 6 22 20z"/></svg>'}</div>
               <table class="ed-tab"><tbody>
                 ${row(T.iName, '', `<input type="text" id="cName" value="${esc(c.name)}" maxlength="16">`)}
                 ${row(T.iLevel, '', `<input type="number" id="cLv" min="1" max="200" value="${c.level}">`)}
                 ${row(T.iMito, '', `<input type="number" id="cMito" min="0" value="${c.mito}">`)}
+                ${!acc.gm ? row(T.iSide, ch.side === 'roo' ? 'ROO' : 'OMD') : row(T.iSide, '', `<select id="cSide" title="${esc(T.iSideD)}"><option value="omd" ${ch.side !== 'roo' ? 'selected' : ''}>OMD</option><option value="roo" ${ch.side === 'roo' ? 'selected' : ''}>ROO</option></select>`)}
                 ${row(T.iDist, t('kmF', { n: Number(ch.km || 0).toLocaleString() }))}
                 ${row(T.iPlay, t('playF', { h: Math.floor(pt / 3600), m: Math.floor((pt % 3600) / 60) }))}
-                ${row(T.iCrew, ch.team || T.none)}
+                ${row(T.iCrew, '', `<span class="ed-val ed-crewv">${ch.team && crewMarkSrc(ch.team_mark) ? `<img src="${crewMarkSrc(ch.team_mark)}" alt="">` : ''}${esc(ch.team || T.none)}</span>`)}
               </tbody></table></div></div>
           <div class="ed-btns"><button class="ed-inv" id="cInv">${esc(T.invOpen)}</button><button class="ed-gar" id="cGar" ${ch.cars.length ? '' : 'disabled'}>${esc(T.garOpen)}</button>
-            <button class="ed-crew" disabled title="${esc(T.crewSoon)}">${esc(T.crew)}<small>${esc(T.soon)}</small></button></div>
+            <button class="ed-crew" id="cCrew">${esc(T.crew)}<small>${esc(ch.team || T.crewNone)}</small></button></div>
           <p class="warn3d small">⚠ ${esc(T.v3dWarn)}</p>`
           : `<div class="empty">${esc(T.noRunners)}</div>`}
         </section>
@@ -486,15 +575,25 @@ async function openEdit(id) {
     </div>`);
     const close = () => { closeModal(); render(); };
     $('#eClose').onclick = close;
+    if (window.isRemote && window.isRemote()) {      // a member (Outro IP): sees the account; only the host changes it
+      ['#ePw', '#eGm', '#cName', '#cLv', '#cMito', '#cSide'].forEach((q) => { const el = $(q); if (el) { el.disabled = true; el.title = T.remoteDenied; } });
+      ['#eBan', '#eGmp', '#cDel'].forEach((q) => { const el = $(q); if (el) el.hidden = true; });
+    }
     $('#eGm').onchange = async (e) => { try { await call('accGm', id, e.target.checked); await load(); draw(); } catch { /* toast */ } };
     $('#eBan').onclick = async () => { try { await call('accBan', id, !acc.banned); await load(); draw(); } catch { /* toast */ } };
     if ($('#eGmp')) $('#eGmp').onclick = () => openGmPanel(id, acc.chars, sel, () => openEdit(id));
     if ($('#eAuc')) $('#eAuc').onclick = () => openAuction(id, acc.chars, sel, () => openEdit(id));
+    if ($('#eBots')) $('#eBots').onclick = () => { if (botsOn !== false) openBots(id, acc.chars, sel, () => openEdit(id), acc.gm); };
+    if (botsOn === null) {          // the Bots mod on? (Mods; user 2026-12-07: the button inactive while it is off)
+      window.odc.botsGet().then((g) => { botsOn = !!(g && g.values && g.values.enabled === 1); if (!botsOn) draw(); })
+        .catch(() => { botsOn = true; });
+    }
     if ($('#eMore')) $('#eMore').onclick = () => openMore(id, acc.chars, sel, () => openEdit(id), acc.gm);
     $$('[data-cid]').forEach((b) => b.onclick = async () => { sel = Number(b.dataset.cid); note = ''; try { await loadChar(); } catch { /* toast */ } draw(); getFace(); });
     if (!c || !ch) return;
     $('#cInv').onclick = () => openInventory(id, sel, c.name, () => openEdit(id));
-    $('#cGar').onclick = () => openGarage(id, sel);
+    $('#cGar').onclick = () => openGarage(id, sel, botsOn !== false && window.botGive ? window.botGive(id, sel, c.name) : null);
+    $('#cCrew').onclick = () => openMoreWindow('crew', id, acc.chars, sel, () => openEdit(id), acc.gm);
     $('#cExp').onclick = () => doExport(id, sel, c.name);
     $('#cDel').onclick = async () => {
       if (!confirm(t('delRunnerQ', { n: c.name }))) return;
@@ -514,6 +613,7 @@ async function openEdit(id) {
       el.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
     };
     onCommit($('#ePw'), (e) => { const pw = e.target.value; if (pw) saveField(T.newPw, () => call('accPassword', id, pw)); });
+    if ($('#cSide')) $('#cSide').onchange = (e) => saveField(T.iSide, async () => { await call('charSide', c.name, e.target.value); await loadChar(); });
     onCommit($('#cMito'), (e) => { const v = Number(e.target.value); if (v !== c.mito && v >= 0) saveField(T.iMito, () => call('charMito', id, sel, v)); });
     onCommit($('#cLv'), (e) => { const v = Number(e.target.value); if (v !== c.level && v >= 1) saveField(T.iLevel, () => call('charLevel', c.name, v)); });
     onCommit($('#cName'), (e) => { const v = e.target.value.trim(); if (v && v !== c.name) saveField(T.iName, () => call('charRename', id, sel, v)); });
@@ -550,7 +650,7 @@ async function loadIcons(names) {
 const pic = (n, cls) => (ICONS.get(n) ? `<img class="${cls}" src="${ICONS.get(n)}" alt="">` : '');
 const PART_COLS = [['speed', 100], ['accel', 103], ['crash', 106], ['boost', 109]];
 const NEO_COLS = [['neo_weapon', 112], ['neo_coil', 113], ['neo_fuse', 114], ['neo_armor', 115]];
-async function openGarage(id, cid) {
+async function openGarage(id, cid, give) {
   let inv;
   try { inv = await call('invGet', id, cid); } catch { return; }
   const act = async (args) => {
@@ -561,7 +661,7 @@ async function openGarage(id, cid) {
       throw new Error(m.startsWith('needs_kit_') ? t('invNeedKit', { g: m.slice(10) }) : (T.err && T.err[m]) || errText(e));
     }
   };
-  window.Garage.open({ inv, T, onUse: (car) => act({ act: 'use_car', car: car.id }), onSell: (car, mode) => act({ act: 'sell_car', car: car.id, with: mode }) });
+  window.Garage.open({ inv, T, give, onUse: (car) => act({ act: 'use_car', car: car.id }), onSell: (car, mode) => act({ act: 'sell_car', car: car.id, with: mode }) });
 }
 
 async function openInventory(id, cid, cname, back) {
@@ -584,10 +684,10 @@ async function openInventory(id, cid, cname, back) {
   const icon = (x) => ICONS.get(ikey(x.id)) || ICONS.get('car:' + String(x.id || '').toLowerCase()) || (x.alt || []).map((k) => ICONS.get(k)).find(Boolean) || '';
   const gr = (g) => (g ? `<span class="gr ${esc(g.replace(/^[FO]/, ''))}">${esc(g)}</span>` : '');
   const tipOf = (x) => ({ name: x.name, desc: x.desc, lines: [x.grade ? `${x.grade}${x.level ? ' · ' + t('tipLevel', { n: x.level }) : ''}${x.value ? ' · +' + x.value : ''}` : '', x.car ? T.tipOnCar : '', x.stack > 1 ? t('tipStack', { n: x.stack }) : '', x.sell ? t('tipSell', { m: Number(x.sell).toLocaleString() }) : '', x.id] });
-  const left = (d) => (d.period ? t('invDays', { n: d.left == null ? d.period : d.left }) : T.invForGood);
+  const left = (d) => (d.expired ? T.invExpired : d.period ? t('invDays', { n: d.left == null ? d.period : d.left }) : T.invForGood);
   // a drift item on a car: "In use" and the car it is on (the cars' names from the inventory)
   const carName = (cid2) => { const c = (inv && inv.cars || []).find((x) => x.id === cid2); return c ? `${c.name} V${c.grade}` : '#' + cid2; };
-  const tipD = (d) => ({ name: d.name, desc: d.desc, lines: [d.catName, left(d), d.on ? T.tipInUse : '', d.on && d.car ? t('tipOnCarN', { c: carName(d.car) }) : ''] });
+  const tipD = (d) => ({ name: d.name, desc: d.desc, lines: [d.catName, d.expired ? { t: left(d), c: 'red' } : left(d), d.on ? T.tipInUse : '', d.on && d.car ? t('tipOnCarN', { c: carName(d.car) }) : ''] });
   const fmt = (n) => Number(n || 0).toLocaleString();
   const act = async (args, okText) => {
     try {
@@ -642,7 +742,7 @@ async function openInventory(id, cid, cname, back) {
     const cells = Array.from({ length: PER }, (_, i) => shown[i]);
     const tile = (x) => {
       if (!x) return '<div class="gcell empty"></div>';
-      if (tab === 'drift') return `<div class="gcell${x.inv === selDrift ? ' sel' : ''}${x.on ? ' oncar' : ''}" data-dinv="${x.inv}" draggable="${x.on && [1, 32, 2, 3].includes(x.cat) ? 'false' : 'true'}" data-ddrag="${x.inv}"${Tip.attr(tipD(x))}>${x.on ? `<span class="inuse">${esc(T.tipInUse)}</span>` : ''}${icon(x) ? `<img src="${icon(x)}" alt="">` : `<span class="ph">${esc(x.name.slice(0, 2))}</span>`}${x.on ? '<span class="oc">●</span>' : ''}</div>`;
+      if (tab === 'drift') return `<div class="gcell${x.inv === selDrift ? ' sel' : ''}${x.on ? ' oncar' : ''}${x.expired ? ' expired' : ''}" data-dinv="${x.inv}" draggable="${x.on && [1, 32, 2, 3].includes(x.cat) ? 'false' : 'true'}" data-ddrag="${x.inv}"${Tip.attr(tipD(x))}>${x.expired ? `<span class="inuse exp">${esc(T.invExpired)}</span>` : x.on ? `<span class="inuse">${esc(T.tipInUse)}</span>` : ''}${icon(x) ? `<img src="${icon(x)}" alt="">` : `<span class="ph">${esc(x.name.slice(0, 2))}</span>`}${x.on ? '<span class="oc">●</span>' : ''}</div>`;
       return `<div class="gcell${x.inv === selItem ? ' sel' : ''}${x.auction || x.broken ? ' dim' : ''}" data-inv="${x.inv}" draggable="${x.auction ? 'false' : 'true'}" data-drag="${x.inv}"${Tip.attr(tipOf(x))}>
         ${icon(x) ? `<img src="${icon(x)}" alt="">` : `<span class="ph">${esc(x.name.slice(0, 2))}</span>`}${x.count > 1 ? `<span class="c">${x.count}</span>` : ''}</div>`;
     };
@@ -719,7 +819,7 @@ async function openInventory(id, cid, cname, back) {
                 <button class="gbtn" id="iSell" ${it.auction ? 'disabled' : ''}>${esc(T.invSell)}</button><button class="rbtn" id="iDel" ${it.auction ? 'disabled' : ''}>${esc(T.remove)}</button></div>`}</div>`
               : dr ? `
               <span class="dico">${icon(dr) ? `<img src="${icon(dr)}" alt="">` : ''}</span>
-              <div class="dtx"><b>${esc(dr.name)}</b><span>${esc(dr.catName)} · ${esc(left(dr))}${dr.on ? ' · ' + esc(T.tipOnCar) : ''}</span><small>${esc(dr.desc || '')}</small>${msg ? `<small class="imsg">${msg}</small>` : ''}</div>
+              <div class="dtx"><b>${esc(dr.name)}</b><span>${esc(dr.catName)} · ${dr.expired ? `<em class="expd">${esc(left(dr))}</em>` : esc(left(dr))}${dr.on ? ' · ' + esc(T.tipOnCar) : ''}</span><small>${esc(dr.desc || '')}</small>${msg ? `<small class="imsg">${msg}</small>` : ''}</div>
               <div class="dbt">${dr.on && car && dr.car !== car.id && ![1, 32, 2, 3].includes(dr.cat) ? `<button class="ybtn" id="dOn">${esc(T.invUseOnCar)}</button>` : ''}${dr.on ? `<button class="ybtn" id="dOff" ${[1, 32, 2, 3].includes(dr.cat) ? 'disabled' : ''}>${esc(T.invOff)}</button>` : `<button class="ybtn" id="dOn" ${car && (dr.cat <= 13 || [32, 38, 47, 48, 52].includes(dr.cat)) ? '' : 'disabled'}>${esc(T.invUseOnCar)}</button>`}
                 <div class="inl"><button class="rbtn" id="dDel">${esc(T.remove)}</button></div></div>`
               : `<span class="muted small" style="padding:8px">${esc(tab === 'drift' ? T.invPickDrift : tab === 'auction' ? T.aucPick : T.invPick2)}${msg ? `<br>${msg}` : ''}</span>`}</div>`
@@ -847,6 +947,18 @@ function pageSettings(m) {
   $$('[data-k]', m).forEach((b) => b.onclick = () => { cfgTab = b.dataset.k; render(); });
   ({ srv: tabServer, vid: tabVideo, pas: tabFolders, idi: tabLang, adv: tabAdvanced, log: tabLog }[cfgTab])($('#tabBody'));
 }
+// "Outro IP" picked: the host hears of this computer at once (Membros: it asks to join there; user 2026-12-28 21:11)
+async function askHost() {
+  if (!(window.isRemote && window.isRemote())) return;
+  let r;
+  try { r = await window.odc.memberHello(); } catch { return; }
+  await refresh();
+  const h = r.host || r.ip;
+  if (r.status === 'pending') toast(t('mbRsPending', { h }), true);
+  else if (r.status === 'ok') toast(t('mbRsOk', { h }), true);
+  else if (r.status === 'blocked') toast(t('mbRsBlocked', { h }));
+  else toast(t('mbRsUnreach', { ip: r.ip, p: 11098 }));
+}
 // servers found on the network (Settings > Server): kept while the launcher is open
 let lanFound = null, lanBusy = false;
 function lanHtml(c) {
@@ -880,6 +992,7 @@ function tabServer(el) {
       <div class="set"><div class="l"><b>${esc(T.bkAuto)}</b></div><input type="checkbox" id="bkAuto" ${c.autoBackup ? 'checked' : ''}></div>
       <div class="set"><div class="l"><b>${esc(T.srvUpd)}</b><span class="muted small" id="suRes">${esc(T.srvUpdD)}</span></div><button class="btn sm" id="suGo" ${ST.installed && !ST.busy ? '' : 'disabled'}>${esc(T.srvUpdBtn)}</button><button class="btn sm pri" id="suApply" hidden>${esc(T.updBtn)}</button></div>
       <div class="set"><div class="l"><b>${esc(T.tables)}</b><span class="muted small">${esc(T.tablesD)}</span></div><button class="btn sm" id="tbGo" ${ST.installed ? '' : 'disabled'}>${esc(T.repair)}</button></div>
+      <div class="set"><div class="l"><label for="optParts"><b>${esc(T.optParts)}</b></label><span class="muted small">${esc(T.optPartsD)}</span><span class="code">emulator.ini · [items] option_parts</span></div><input type="checkbox" id="optParts" disabled></div>
     </section></div>`;
   const save = async (patch) => { await call('saveConfig', patch); await refresh(); };
   $$('.mc', el).forEach((b) => { b.onclick = async () => { await save({ maxClients: +b.dataset.n }); render(); }; });
@@ -899,12 +1012,20 @@ function tabServer(el) {
     await save({ serverMode: 'remote', remoteIp: s.ip, remotePort: s.port || null });
     toast(t('lanSet', { n: s.name, ip: s.ip }), true);
     render();
+    askHost();
   });
   bindLan();
-  $('#rIp').onchange = (e) => save({ remoteIp: e.target.value.trim(), remotePort: null });
+  $('#rIp').onchange = async (e) => { await save({ remoteIp: e.target.value.trim(), remotePort: null }); askHost(); };
   $('#rTest').onclick = async () => { $('#rRes').textContent = T.testing; const ok = await call('testRemote', $('#rIp').value.trim()); $('#rRes').textContent = ok ? T.testOk : T.testBad; $('#rRes').className = ok ? 'ok' : 'bad'; };
   $('#og').onchange = (e) => save({ onGame: e.target.value });
   $('#bkAuto').onchange = (e) => save({ autoBackup: e.target.checked });
+  // server rules kept by the launcher (written into emulator.ini before every server start, so an update keeps them)
+  if (ST.installed) call('serverRules').then((r) => { const cb = $('#optParts'); if (cb) { cb.checked = !!r.optionParts; cb.disabled = false; } }).catch(() => {});
+  $('#optParts').onchange = async (e) => {
+    const on = e.target.checked;
+    try { await call('setServerRule', 'optionParts', on); } catch { e.target.checked = !on; return; }
+    toast((on ? T.optPartsOn : T.optPartsOff) + (ST.server ? ' ' + T.optPartsRe : ''), true);
+  };
   $('#sOn').onclick = async () => { $('#sOn').disabled = $('#sOff').disabled = true; try { await call('serverStart'); } catch { /* toast */ } await refresh(); render(); };
   $('#sOff').onclick = async () => { $('#sOn').disabled = $('#sOff').disabled = true; try { await call('serverStop'); } catch { /* toast */ } await refresh(); render(); };
   $('#bkGo').onclick = async () => { try { const f = await call('backup'); toast('✓ ' + f, true); } catch { /* toast */ } };
@@ -1117,17 +1238,21 @@ function pageMods(m) {
     <div class="banner"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF9A45" stroke-width="2" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
       <div style="display:flex;flex-direction:column;gap:3px"><span class="t">${esc(T.modsWarnT)}</span><span class="x">${esc(T.modsWarn)}</span></div></div>
     <div class="scroll" id="modList">${esc(T.loading)}</div>
-    <div class="inl"><button class="btn" id="mOpen">${esc(T.modsOpen)}</button></div></div>`;
+    <div class="inl"><button class="btn" id="mOpen">${esc(T.modsOpen)}</button><button class="btn" id="mCheck">${esc(T.modsCheck)}</button></div></div>`;
   $('#mOpen').onclick = () => call('openPath', 'mods');
+  $('#mCheck').onclick = () => { $('#modList').textContent = T.loading; pageMods(m); };
   if (!ST.installed) { $('#modList').innerHTML = `<div class="empty">${esc(T.needInstall)}</div>`; return; }
   window.odc.modsList().then((list) => {
     const el = $('#modList'); if (!el) return;
     el.innerHTML = list.map((x) => `<div class="card" style="margin-bottom:10px">
       <div class="inl"><div class="grow" style="display:flex;flex-direction:column;gap:4px">
-        <b style="font-size:15px">${esc(T['mod_' + x.id] || x.id)}</b>
+        <b style="font-size:15px">${esc(T['mod_' + x.id] || x.id)} <span class="muted small" style="font-weight:400">${esc(t('modVersion', { v: x.version || '' }))}</span></b>
+        ${x.update ? `<span class="small" style="color:#FFB020">${esc(t('modUpdAvail', { v: x.version, i: x.installed || '—' }))}</span>` : x.enabled ? `<span class="small" style="color:#3DDC84">${esc(T.modUpToDate)}</span>` : ''}
         <span class="muted small" style="line-height:1.5">${esc(T['mod_' + x.id + 'D'] || '')}</span>
         <span class="small" id="mInfo_${x.id}">${x.supported ? '' : esc(T.modOnly2016)}</span></div>
+        ${x.update ? `<button class="btn pri sm" data-upd="${x.id}" ${x.supported && !ST.game ? '' : 'disabled'}>${esc(T.modUpdate)}</button>` : ''}
         <span class="badge ${x.enabled ? 'gm' : ''}" style="margin:0 8px">${esc(x.enabled ? T.modOn : T.modOff)}</span>
+        ${x.settings ? `<button class="btn sm gear" data-gear="${x.id}" title="${esc(T.botsCfg)}" aria-label="${esc(T.botsCfg)}" ${x.supported ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>` : ''}
         <button class="btn ${x.enabled ? '' : 'pri'} sm" data-mod="${x.id}" data-on="${x.enabled ? 1 : 0}" ${x.supported && !ST.game ? '' : 'disabled'}>${esc(x.enabled ? T.modDisable : T.modEnable)}</button>
       </div></div>`).join('');
     $$('[data-mod]', el).forEach((b) => b.onclick = async () => {
@@ -1136,11 +1261,25 @@ function pageMods(m) {
       $$('[data-mod]').forEach((x) => { x.disabled = true; });
       info.textContent = on ? T.modWorkingOff : T.modWorkingOn; info.className = 'small muted';
       try {
+        if (id === 'bots') info.textContent = on ? T.botsWorkingOff : T.botsWorkingOn;
         const r = on ? await window.odc.modDisable(id) : await window.odc.modEnable(id);
-        toast(on ? T.modDoneOff : t('modDoneOn', { n: r.client.from_rice, m: r.client.only_opendc }), true);
+        if (id === 'bots') toast(on ? T.botsOff : T.botsOn, true);
+        else toast(on ? T.modDoneOff : t('modDoneOn', { n: r.client.from_rice, m: r.client.only_opendc }), true);
         render();
       } catch (e) { info.textContent = errText(e); info.className = 'small bad'; $$('[data-mod]').forEach((x) => { x.disabled = false; }); }
     });
+    $$('[data-upd]', el).forEach((b) => b.onclick = async () => {
+      const id = b.dataset.upd;
+      const info = $('#mInfo_' + id);
+      $$('[data-mod], [data-upd]').forEach((x) => { x.disabled = true; });
+      info.textContent = id === 'bots' ? T.modUpdatingBots : T.modUpdating; info.className = 'small muted';
+      try {
+        const r = await window.odc.modUpdate(id);
+        toast(t('modUpdated', { name: T['mod_' + id] || id, v: r.version }) + (r.made ? ' (' + r.made + ')' : ''), true);
+        render();
+      } catch (e) { info.textContent = errText(e); info.className = 'small bad'; $$('[data-mod], [data-upd]').forEach((x) => { x.disabled = false; }); }
+    });
+    $$('[data-gear]', el).forEach((b) => b.onclick = () => botsSettings());
   }).catch((e) => { const el = $('#modList'); if (el) el.textContent = t('loadFail', { e: errText(e) }); });
 }
 
@@ -1167,7 +1306,26 @@ async function autoStart() {
 }
 
 // ---------- boot ----------
+// the bot's window over the game (main.js openBotWindow: index.html#bot?name=..&bot=..): only the bot's window, its ×
+// closes this window (not the launcher)
+async function bootBot() {
+  document.body.classList.add('botwin');
+  $('#splash').classList.add('gone');
+  const q = new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1));
+  const bye = () => window.close();
+  $('#btnClose').onclick = bye;
+  window.odc.on('progress', onProgress);
+  ST = await window.odc.state();
+  setLang(ST.cfg.lang || 'en');
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#modal').hidden) bye(); });
+  // ST.game decides live swaps (bottrade): kept fresh
+  setInterval(async () => { try { ST = await window.odc.state(); } catch { /* launcher closing */ } }, 3000);
+  const open = q.get('view') === 'inv' ? window.openBotInvByName : window.openBotByName;
+  if (!(await open(q.get('name') || '', Number(q.get('bot')) || 0, bye))) bye();
+}
+
 async function boot() {
+  if (location.hash.startsWith('#bot')) return bootBot();
   $('#btnMin').onclick = () => window.odc.minimize();
   $('#btnClose').onclick = () => {
     if (!ST || !(ST.game || ST.launching)) return window.odc.close();

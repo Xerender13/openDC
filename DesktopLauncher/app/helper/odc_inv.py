@@ -318,9 +318,36 @@ def repair_vs(cur, rows, sid, cid, vis):
             cur.execute('UPDATE skid_vsitem_tb SET itemid = %s WHERE serverid = %s AND cid = %s AND invenidx = %s', (e['item'], sid, cid, int(inv)))
 
 
+def expired(period, ctime):
+    """A drift item past its time (PERIOD days from CTIME; 0 = for good), as the game's items.active."""
+    if not int(period or 0) or not ctime:
+        return False
+    import datetime
+    try:
+        t0 = ctime if isinstance(ctime, datetime.datetime) else datetime.datetime.fromtimestamp(int(ctime))
+        return t0 + datetime.timedelta(days=int(period)) <= datetime.datetime.now(t0.tzinfo)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return False
+
+
+def take_off_expired(cur, rows, sid, cid):
+    """Drift items that ran out come off their car (STATE 0, CARID 0), as in the game (user 2026-12-06: the launcher
+    still showed them on the car, "0 dias"). Only while the character is not in the game (req fix: main.js)."""
+    n = 0
+    for inv, period, ctime in rows("""SELECT invenidx, period, ctime FROM skid_vsitem_tb WHERE serverid = %s AND cid = %s
+            AND state = 1 AND period > 0""", (sid, cid)):
+        if expired(period, ctime):
+            cur.execute('UPDATE skid_vsitem_tb SET state = 0, carid = 0 WHERE serverid = %s AND cid = %s AND invenidx = %s',
+                        (sid, cid, int(inv)))
+            n += 1
+    return n
+
+
 def run(cmd, req, sid, cid, cur, rows, one):
     """-> the reply dict (the caller commits when it has no 'error')."""
     D = Data()
+    if cmd == 'inv' and req.get('fix') and bool(one("SELECT 1 FROM information_schema.tables WHERE lower(table_name) = 'skid_vsitem_tb'")):
+        take_off_expired(cur, rows, sid, cid)
     ch = one('SELECT nlevel, gold, curcar FROM skid_character_tb WHERE serverid = %s AND cid = %s', (sid, cid))
     level, gold, cur_car = int(ch[0]), int(ch[1]), int(ch[2] or 0)
 
@@ -425,7 +452,8 @@ def run(cmd, req, sid, cid, cur, rows, one):
                     left = None
             out.append({'inv': int(inv), 'vid': str(iid).strip(), 'id': v.get('item', ''), 'name': name or v.get('item') or str(iid),
                         'desc': desc, 'cat': v.get('cat', 0), 'catName': v.get('catName', ''), 'car': int(car or 0),
-                        'on': int(state or 0) == 1, 'period': int(period or 0), 'left': left, 'data': str(data or '').strip()})
+                        'on': int(state or 0) == 1, 'period': int(period or 0), 'left': left, 'data': str(data or '').strip(),
+                        'expired': expired(period, ctime)})
         return out
 
     def sale_of(car_id):
