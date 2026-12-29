@@ -33,6 +33,15 @@ def rules():
         c.read('emulator.ini', encoding='utf-8')
     except (OSError, configparser.Error):
         pass
+    # [client] version = 2016: the [2016] section's `section.key = value` lines replace settings, as the emulator's
+    # apply_2016 (the drift item auction is on there: auction.drift_items = 1; the launcher said it was off, user)
+    if c.has_section('client') and c['client'].get('version', '2011').strip() == '2016' and c.has_section('2016'):
+        for name, value in c['2016'].items():
+            section, dot, key = name.partition('.')
+            if dot and section == 'auction':
+                if not c.has_section(section):
+                    c.add_section(section)
+                c[section][key] = value
     a = c['auction'] if c.has_section('auction') else {}
     g = lambda k, d: int(str(a.get(k, d)).strip() or d)
     return {'days': g('days', 7), 'min_level': g('min_level', 1), 'item_fee': g('item_fee', 7), 'cars': g('cars', 1),

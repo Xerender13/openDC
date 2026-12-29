@@ -1,0 +1,98 @@
+[bots]
+; Simulated drivers (game/bots.py; the Enhanced Rice bots): made / removed with python -m tools.bots create | delete | list
+; (or Bots.bat in the openDC folder; the profiles and crews are in dcemu/data/bots.json). They are ordinary characters, never online.
+; 1 = what the bots do in the game is on (so far: a crew whose master is a bot answers a join request at once,
+; yes from the crew's min_level). 0 = off (the bot characters and crews stay; delete them with the tool).
+enabled = 0
+; botchat.py: bots in the party / general / crew chat (1 = on, 0 = quiet); seconds between two lines of a bot in the
+; general chat (chatter_min .. chatter_max) and between two suggestions in a quiet party (suggest)
+chat = 1
+; language of the bots' chat lines (botlang.py): pt, en or ru; the launcher sets each player's own (botctl lang)
+lang = pt
+; seconds to answer a bot's call (bora / sim) in the general chat (All)
+answer = 180
+chatter_min = 30
+chatter_max = 60
+suggest = 300
+; botrace.py: a bot challenges the player to a race in the general chat (1 = on); the bonus for finishing it (once),
+; and the minutes its room waits for the player
+race = 1
+race_exp = 100
+race_mito = 1000
+race_minutes = 5
+; botauction.py: bots sell items in the Auction House and buy the players' item listings (1 = on); how many
+; listings the bots keep on sale
+auction = 1
+auction_stock = 100
+; minutes a bot listing stays on sale before another item takes its place (from .. to)
+auction_min = 30
+auction_max = 60
+; the bots' listings in the car and drift item auctions (when [auction] cars / drift_items are on); a drift item's
+; value in Mito per G Coin of its drift shop price
+auction_cars = 20
+auction_drift = 12
+drift_coin = 1500
+; botcity.py (2016 client): bots' cars in the Driver Dome (parked) and in the cities (parked and driving the lanes);
+; the bot party follows the player (1 = on); how many in the Dome / a city, the % of a city's bots driving
+city = 1
+dome_bots = 50
+; % of the Driver Dome's bots driving (to the shops, the Battle Zone and out to the city), the rest parked
+dome_driving = 70
+; botworld.py (one world for the whole run): per thousand, the chance a Dome / base driver takes a way out at each
+; point of its way (from the Dome: above level 40 with neo_chance % down to Neo City's base, else to a city; from the
+; base: a mission of mission_min..max s (70 %) or the time tunnel up to the Dome); the chance (%) a city bot sets off
+; for the Dome (by the streets to its nearest station) when the Dome has room
+dome_leave = 5
+dome_come = 60
+neo_chance = 35
+; bots in Neo City's base (Base ROAD; its area for the 2016 client)
+neo_bots = 20
+neo_area = 1
+mission_min = 120
+mission_max = 480
+; (not used since botworld.py: the bots not in the Dome or Neo City are shared by the 4 cities)
+city_bots = 30
+city_driving = 75
+; botzone.py: bots open Battle Zone rooms (individual, team, crew vs crew), other bots join them, the bots race
+; alone when nobody comes; party bots join the player's rooms when they may. 1 = on (needs [battlezone] ai = 1)
+zone = 1
+; bot rooms waiting for players: between zone_rooms_min and zone_rooms (drawn again every 5-15 min); a new one every
+; zone_every_min..max s
+zone_rooms_min = 3
+zone_rooms = 6
+zone_every_min = 45
+zone_every_max = 120
+; s a bot room waits for a player before its bots race alone (gone zone_race_min..max s, then back)
+zone_open = 180
+zone_race_min = 120
+zone_race_max = 300
+; s between bots joining a room; % of team rooms and of crew vs crew rooms
+zone_join_min = 10
+zone_join_max = 30
+zone_team = 25
+zone_crew = 20
+; 1 = bots come into the player's own open room (waiting, no password), one every zone_fill_min..max s, while they
+; fit its section (level, car grade) and it has seats
+zone_fill = 1
+zone_fill_min = 3
+zone_fill_max = 10
+; 1 = a bot's seat in a waiting room looks like a player's (its name, crew and car); it is an AI racer only in the race
+zone_players = 1
+; % of the city's bots that drive at their car's own speed (VehicleUpgrade Speed / Accel), the others 30-60 km/h
+city_racers = 50
+; city bots doing deliveries (part-time jobs) at a time, their times on the delivery leaderboard (0 = none)
+city_delivery = 6
+; 1 = at the server's start each bot is given a car of the dealership (all the cars on sale, a different one per bot
+; where it can, by level). 0 since 2026-12-12: the bots buy their cars at the dealership themselves (shops)
+shop_cars = 0
+; bots go into a Dome / Neo base shop only to do something: buy a part, a car, an auction listing, change car, race
+; (game/botshop.py); shop_plan % of resting bots get a plan every 20 s; a rest of shop_rest_min..max s after a visit
+shops = 1
+shop_plan = 25
+shop_rest_min = 240
+shop_rest_max = 600
+; bots buy their drift shop looks for drift_days days; when they run out the bot stops drift_stop s and buys new ones
+; (game/botdrift.py)
+drift = 1
+drift_days = 7
+drift_stop = 10

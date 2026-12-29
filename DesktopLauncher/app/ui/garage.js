@@ -284,6 +284,9 @@
       else if (e.cat === NEON && e.rgb != null) look.neon = [(e.rgb >> 16 & 255) / 255, (e.rgb >> 8 & 255) / 255, (e.rgb & 255) / 255];
     }
     if (bare(model)) for (const [c, suf] of [[BUMPER, '_b01'], [COOLER, '_i01']]) if (!has(c) && nif(model + suf)) look.extras.push({ bytes: nif(model + suf) });
+    // a classic car with its front on (a bumper: the drift item's or its own _b01): drawn from its nearest LOD, the
+    // whole car with its toon outline, as the game does (buildCar)
+    look.front = bare(model) && (has(BUMPER) ? (list || []).some((e) => e.cat === BUMPER && nif(e.file || '')) : !!nif(model + '_b01'));
     return look;
   }
 
@@ -501,7 +504,12 @@
       m.makeTranslation((N ? N[3] : 0) + o[0], (N ? N[7] : 0) + o[1], (N ? N[11] : 0) + o[2]);
       return m;
     };
-    const shapes = window.NIF.shapes(window.NIF.parse(look.body || files.body), /c$/.test(model) ? 1 : null);
+    // the classic cars (pc_XXXXc): their NIF has three LODs (far, middle, near: only the near one whole, with the toon
+    // outline OutlineMesh) and no front: the bumper (_b01..04) and intercooler (_i01..04) are their own NIFs, the drift
+    // shop's classic bumpers / intercoolers, the car's _b01 / _i01 when it has none (lookBuild). With its front on: the
+    // near LOD (user 2026-12-09: the Eric, Fondo, Impact and Aria were drawn without outline and details); without it,
+    // the middle LOD, which has no gap there.
+    const shapes = window.NIF.shapes(window.NIF.parse(look.body || files.body), /c$/.test(model) && !look.front ? 1 : null);
     const lightShapes = [];
     if (files.light) { try { lightShapes.push(...window.NIF.shapes(window.NIF.parse(files.light))); } catch (e) { console.error('lights', model, e); } }
     const parts = [];                       // [shapes, Matrix4 | null, role]
@@ -695,6 +703,9 @@
   /* ---------------- the window ---------------- */
   async function open(opts) {
     const { inv, T, onUse, onSell, onClose } = opts;
+    // give (user 2026-12-07: "na garagem, podia ter um botao para doar um dos carro para um dos bots e vir-se versa"):
+    // { label, targets: async () => [{ cid, name }], onGive: async (car, target) }: the chosen car to a bot / the player
+    const give = opts.give || null;
     const cars = inv.cars.slice();
     if (!cars.length) return;
     let sel = Math.max(0, cars.findIndex((c) => c.current));
@@ -728,6 +739,11 @@
         <p id="garAskT"></p>
         <div class="gsellbox" id="garAskBox"></div>
         <div><button class="gbtn" id="garAskYes"><b>$</b>${esc(T.garSell)}</button><button class="gbtn" id="garAskNo">${esc(T.cancel || 'Cancelar')}</button></div>
+      </div>
+      <div class="gask" id="garGive" role="dialog" aria-modal="true" aria-labelledby="garGiveT" hidden>
+        <p id="garGiveT"></p>
+        <div class="ggive" id="garGiveBox"></div>
+        <div><button class="gbtn" id="garGiveNo">${esc(T.cancel || 'Cancelar')}</button></div>
       </div>
       <div class="gswap gsale" id="garSale" role="status" aria-live="polite" hidden><span>${esc(T.garSelling)}</span>
         <svg width="200" height="60" viewBox="0 0 200 60" aria-hidden="true">
@@ -935,10 +951,12 @@
               <button class="gbtn" id="garUse" ${c.current || c.auction ? 'disabled' : ''}><i>↵</i>${esc(c.current ? T.invDriving : T.garUse)}</button>
               <button class="gbtn" id="garAll"><i>←</i>${esc(T.garAll)}</button>
               <button class="gsell" id="garSell" ${sellWhy(c) ? `disabled title="${esc(sellWhy(c))}"` : ''}><b>$</b>${esc(T.garSell)}<span>${c.sell != null ? fmt(c.sell) + ' Mito' : ''}</span></button>
+              ${give ? `<button class="gbtn ggivebtn" id="garGiveB" ${giveWhy(c) ? `disabled title="${esc(giveWhy(c))}"` : ''}><i>➜</i>${esc(give.label)}</button>` : ''}
             </div>
           </div>`;
         $('#garUse').onclick = use;
         $('#garSell').onclick = askSell;
+        if ($('#garGiveB')) $('#garGiveB').onclick = askGive;
         $('#garAll').onclick = () => { details = false; setGoal(); drawUi(); };
       }
       drawFloors();
@@ -1005,6 +1023,40 @@
       $('#garAskNo').focus();
     };
     $('#garAskNo').onclick = () => { ask.hidden = true; };
+    // giving the chosen car: who gets it (a list), then it leaves this garage as a sold car does
+    const giveWhy = (c) => (c.current ? T.err.car_current : c.auction ? T.err.car_auction : cars.length < 2 ? T.err.car_last : '');
+    const gbox = $('#garGive');
+    const askGive = async () => {
+      const c = cars[sel];
+      if (!give || !c || giveWhy(c) || busy) return;
+      $('#garGiveT').textContent = (T.garGiveQ || 'Give {n} to:').replace('{n}', `${c.name} V${c.grade}`);
+      $('#garGiveBox').innerHTML = `<span class="muted small">${esc(T.loading || '...')}</span>`;
+      gbox.hidden = false;
+      let list = [];
+      try { list = await give.targets(); } catch (e) { $('#garGiveBox').textContent = (e && e.message) || String(e); return; }
+      $('#garGiveBox').innerHTML = list.length ? list.map((x) => `<button class="gbtn" data-to="${x.cid}"><i>➜</i>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</button>`).join('')
+        : `<span class="muted small">${esc(T.garGiveNone || '—')}</span>`;
+      gbox.querySelectorAll('[data-to]').forEach((b) => b.onclick = async () => {
+        const to = list.find((x) => String(x.cid) === b.dataset.to);
+        gbox.hidden = true;
+        busy = true;
+        let err = null;
+        try { await give.onGive(c, to); } catch (e) { err = e; }
+        busy = false;
+        if (err) { $('#garMsg').textContent = (err && err.message) || String(err); drawUi(); return; }
+        $('#garMsg').textContent = (T.garGiven || '{n} → {b}').replace('{n}', `${c.name} V${c.grade}`).replace('{b}', to.name);
+        const ix = cars.indexOf(c);
+        cars.splice(ix, 1);
+        built.clear();
+        sel = Math.min(ix, cars.length - 1);
+        floor = Math.floor(sel / PER_FLOOR);
+        details = false;
+        showFloor(); setGoal(); drawUi();
+      });
+      const first = gbox.querySelector('[data-to]') || $('#garGiveNo');
+      first.focus();
+    };
+    $('#garGiveNo').onclick = () => { gbox.hidden = true; };
     $('#garAskYes').onclick = async () => {
       ask.hidden = true;
       const c = cars[sel];
@@ -1039,6 +1091,7 @@
     const key = (e) => {
       if (busy && e.key !== 'Escape') { e.preventDefault(); return; }
       if (!ask.hidden) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ask.hidden = true; } return; }
+      if (!gbox.hidden) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gbox.hidden = true; } return; }
       if (e.target && e.target.tagName === 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
@@ -1227,12 +1280,15 @@
       if (!c || !c.model) { carHolder.clear(); car = null; return; }
       let data;
       if (!car) hostNow.appendChild(spin);
-      try { data = await window.odc.models([{ model: c.model, type: c.type, tire: c.tire, parts: c.parts || [] }], false); } catch (e) { console.error(e); spin.remove(); return; } finally { if (my === token) spin.remove(); }
+      // its drift items (c.look: the list) or none: the parts to load, its own default bumper / intercooler on a classic car
+      const list = Array.isArray(c.look) ? c.look : [];
+      const parts = c.parts || lookParts(c.model, list);
+      try { data = await window.odc.models([{ model: c.model, type: c.type, tire: c.tire, parts }], false); } catch (e) { console.error(e); spin.remove(); return; } finally { if (my === token) spin.remove(); }
       if (my !== token || !alive) return;
       if (data.palette && Object.keys(data.palette).length) palette = data.palette;
       const f = data.cars[c.model];
       if (!f || !f.body) { carHolder.clear(); car = null; return; }
-      const look = typeof c.look === 'function' ? c.look(f) : c.look;
+      const look = typeof c.look === 'function' ? c.look(f) : (c.look == null || Array.isArray(c.look) ? lookBuild(c.model, list, f) : c.look);
       let g;
       try { g = buildCar(c.model, f, data.textures, Object.assign({ tire_scale: [660, 660], tire_width: [1, 1], color: 0x08000002 }, c, { look })); } catch (e) { console.error('car', e); return; }
       g.updateMatrixWorld(true);

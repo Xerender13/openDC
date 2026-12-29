@@ -6,6 +6,9 @@ I1_1="x,y~x2,y2_<texture>.dds" with UV1_1 (where in it): a small DDS of its own 
 tex\\F.ntx of Data_US/gameui/uitex.agt (Emulator/tools/ui_texture.py). The pieces asked for are copied out once
 into runtime/icons (by name) with index.json; the window decodes the DDS itself.
 
+A name "tex:<piece>" is a whole piece by its own name in the containers, not through game.nui (the Mapa's Lobby tab,
+2026-12-10: "tex:_parking.dds", the lobby's minimap, 1024 x 1024 DXT5).
+
 request: {"client": dir, "out": dir, "names": [...]} -> {"icons": {name: {"file": .., "uv": [u0, v0, u1, v1]}}}
 """
 import json
@@ -108,6 +111,10 @@ def icons(req):
     missing = set()
     if not j.get('extracted'):
         missing = {e['piece'].lower() for e in j['names'].values()}
+    tex = {n: n[4:] for n in req.get('names', []) if n.lower().startswith('tex:')}
+    for n, piece in tex.items():
+        if not os.path.exists(os.path.join(out, safe(piece) + '.dds')):
+            missing.add(piece.lower())
     if missing:
         d = open(os.path.join(client, 'Data_US', 'gameui', 'uitex.agt'), 'rb').read()
         for name, off, nch, usize in pack_entries(d):
@@ -129,6 +136,10 @@ def icons(req):
         j['extracted'] = True
         json.dump(j, open(os.path.join(out, 'index.json'), 'w', encoding='utf-8'))
     res = {}
+    for n, piece in tex.items():
+        f = os.path.join(out, safe(piece) + '.dds')
+        if os.path.exists(f):
+            res[n] = {'file': f, 'uv': [0, 0, 1, 1]}
     for n, e in want.items():
         f = os.path.join(out, safe(e['piece']) + '.dds')
         if os.path.exists(f):

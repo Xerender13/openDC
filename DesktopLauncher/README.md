@@ -74,6 +74,28 @@ those); Settings > Language changes it.
   (`app/helper/odc_mods.py`, reference tables in `app/mods/rice_shop/`). It changes the client's `Data\Init.agt` and
   the server's `server_data_2016/Init` tables together, keeps the originals in `runtime/mods/`, and is applied again
   after an openDC or client update. Turning it off puts the originals back.
+- **Bots** (Mods > "Bots", optional, off by default; 2016 client): simulated drivers based on the Enhanced Rice bots.
+  Turning the mod on copies its server files (`app/mods/bots/files`) into `Emulator/`, keeping the originals, adds
+  the `[bots]` section to `emulator.ini` and makes the bot characters; turning it off puts the originals back. The
+  gear icon has its settings. In the game the bots drive in the cities and the lobby, chat (party, general, crew),
+  open and join Battle Zone rooms, sell in the auction, join crews and parties. Not tested yet in Undercity and Neo
+  City.
+  - Accounts > a character > **Bots**: each character can create up to 5 bots of his own (made like a character:
+    name, portrait, car). A bot has 4 stats (Speed, Cornering, Focus, Rhythm; 300 points each) that grow with its
+    level and unlock bonuses at 100 / 200 / 300 points and combos; its inventory, garage, trades and licenses.
+  - The **bots' map** (Mapa): orders for the party's bots (follow, stay, go to a spot, change car, lobby, shops) and
+    jobs: deliveries, Chase HUV, Rush, Battle Zone races (solo or team, in a room the bot may open: its section and
+    rewards are shown). A job trains the stats it uses (XP).
+  - **In-game tab** (Windows and Linux X11 / XWayland, also over a fullscreen game): the party's bots, what they do,
+    their booster and speed, the same orders and jobs, the formation.
+- **Map** tab: every player and bot on the server, city by city (server on).
+- **Members** tab: a launcher connected to another computer's server (Settings > Server > another IP) asks the host
+  once; the host lets the device in (or blocks it) in Members. A member sees the host's accounts, can ask for a new
+  account or send an account of his own computer (a copy), and works his characters, cars, items and bots there.
+  The host's launcher answers on TCP 11098 / UDP 11097 (`app/helper/odc_relay.py`, run by the server's Python, so
+  only Python needs the firewall). When the host closes the server, the members get a notice and the game closes.
+- Texts of the bots' windows and the in-game tab in pt / en / ru; the bots' chat lines in the game follow the
+  launcher's language (Portuguese or English; English for Russian, the game's chat font).
 - **Graphic quality** presets work like the game's (DriftCity.exe 0x4f4b50): speed / Normal / quality set the same keys;
   changing a detail makes it Custom.
 - **Check files** (Settings > Folders): the client against `runtime/client_manifest.json` (written at install; an
@@ -129,6 +151,10 @@ then taken from `app/helper/`).
 | `app/helper/odc_helper.py` | database work (pg8000), JSON in / out on stdin / stdout |
 | `app/helper/odc_mods.py`, `app/backend/mods.js` | mods: client + server table changes, backups |
 | `app/ui/` | the page: `index.html`, `app.css`, `app.js`, `i18n.js` (pt / en / ru), `assets/` |
+| `app/backend/members.js`, `app/helper/odc_relay.py` | Members: the host's answers to other launchers, the member side |
+| `app/backend/overlay.js`, `app/helper/odc_overlay.py`, `app/ui/overlay.*` | the in-game bots tab and its game-window tracker |
+| `app/ui/bots.js`, `botsim.js`, `mapa.js`, `members.js`, `botstatus.js` | bots window, bots' map, Map tab, Members tab, bots' status texts |
+| `app/mods/bots/` | the bots mod: its server files, `[bots]` ini lines, manifest (rev) |
 
 ## Known limits
 
@@ -139,5 +165,8 @@ then taken from `app/helper/`).
 - Tested by script on Linux (install steps, database, server, accounts, export / import, video, Proton search,
   `laa.py`); played on Windows 10 and CachyOS. Not tested yet: the self-update with a real release (the first one is
   `launcher-v0.1.1`), and the launcher's DPI flag on a real high-DPI Windows screen.
+- Bots (0.2.0): the game may still crash in some cases with bots around (one cause, a bot portrait the 2016 client has
+  no model for, is fixed); a bot gaining a new license was not tested yet; Rush with bots and Russian chat in the
+  game were not tested.
 - Decals and stickers in the 3D views still need review: decals are placed by approximation (the client's own
   placement rects were not found; older cars use a side projection), so some show in the wrong place or size.

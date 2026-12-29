@@ -3,6 +3,8 @@
 community  SKID_FRIEND_TB (FSTATE 'F' friend, 'R' asked by me, 'C' asking me, 'B' blocked) and SKID_MSG_TB (social.py,
            mail.py: state 'N' new, 'R' read, 'K' kept)
 ranking    experience and distance of every character of the server (rankings.py), the open crews (SKID_TEAM_TB)
+crew       the character's crew: SKID_TEAM_TB, the members' TEAMID / TEAMRANK, SKID_TEAM2016_TB, SKID_TEAMREQ_TB (crews.py,
+           crewlevel.py); join, leave, create, and the master's kick / rank / hand over / text / close
 coupon     Coupon.xlt with the counters (SKID_COUPONVALUE_TB columns, SKID_COUPONPARAMVALUE_TB 11 / 14) and the stamps
            (SKID_COUPONSTAMP_TB: 1 marked, 2 opened, 3 coupon taken) (coupons.py)
 license    License.xlt; held = SKID_PLAYMODE_TB 'LIC_<LicenseID>' (licenses.py)
@@ -213,6 +215,345 @@ def run(cmd, req, sid, cid, cur, rows, one):
                          WHERE serverid = %s AND teamstate = 'A' ORDER BY teampoint DESC, channelwincnt DESC, tid""", (sid,))]
         return dict(base, cats=out, car=car, grade=int(me[7] or 0) if me else 0, teams=teams)
 
+    # ---------------------------------------------------------------- crew
+    # The character's crew as the server keeps it (crews.py / crewlevel.py): SKID_TEAM_TB, SKID_CHARACTER_TB TEAMID /
+    # TEAMRANK (1 master, 2 sub-master, 3 member), the 2016 crew EXP / research points / introduction in
+    # SKID_TEAM2016_TB and the 2016 join requests in SKID_TEAMREQ_TB. Changes follow crews.py's rules.
+    if what == 'crew' or what.startswith('crew_'):
+        MASTER, FIRST, MEMBER = 1, 2, 3
+        CREATE_LEVEL, CREATE_FEE, MAX_MEMBERS = 20, 10000, 100
+
+        def has_table(name):
+            return bool(one("SELECT 1 FROM information_schema.tables WHERE lower(table_name) = %s", (name,)))
+
+        me = one('SELECT teamid, teamrank, teamclosedate FROM skid_character_tb WHERE serverid = %s AND cid = %s', (sid, cid))
+        tid = int(me[0]) if me and me[0] is not None else -1
+        my_rank = int(me[1]) if me and me[1] is not None else -1
+        t = one("""SELECT tid, tmarkid, teamname, teamdesc, teampoint, teamranking, channelwincnt, teamstate, cid, cname, createdate,
+                   closedate, membercnt FROM skid_team_tb WHERE serverid = %s AND tid = %s""", (sid, tid)) if tid > 0 else None
+        if tid > 0 and not t:
+            tid, my_rank = -1, -1
+
+        def recount(x):
+            cur.execute("""UPDATE skid_team_tb SET membercnt = (SELECT count(*) FROM skid_character_tb WHERE serverid = %s AND teamid = %s
+                           AND state = 'P'), lastdate = GetDate() WHERE serverid = %s AND tid = %s""", (sid, x, sid, x))
+
+        def set_team(who, x, rank, joined=False, kicked=False, left=False):
+            cur.execute("""UPDATE skid_character_tb SET teamid = %s, teamrank = %s,
+                           teamjoindate = CASE WHEN %s THEN GetDate() ELSE teamjoindate END,
+                           teamclosedate = CASE WHEN %s THEN GetDate() ELSE teamclosedate END,
+                           teamleavedate = CASE WHEN %s THEN GetDate() ELSE teamleavedate END
+                           WHERE serverid = %s AND cid = %s""", (x, rank, joined, kicked, left, sid, who))
+
+        def member_row(who):
+            r = one("SELECT cid, cname, nlevel, teamid, teamrank, memberid, teamclosedate FROM skid_character_tb"
+                    " WHERE serverid = %s AND cid = %s AND state = 'P'", (sid, who))
+            return r
+
+        def can_join(who, x):
+            """crews.py's join rules: in no crew, the crew open and not full, 24 h after a kick, one crew per account."""
+            r = member_row(who)
+            if not r:
+                return 'no_runner'
+            if r[3] is not None and int(r[3]) > 0 and one('SELECT 1 FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, int(r[3]))):
+                return 'crew_in_one'
+            tt = one('SELECT teamstate, membercnt FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, x))
+            if not tt:
+                return 'crew_none'
+            if str(tt[0]).strip() != 'A':
+                return 'crew_closing'
+            if int(tt[1] or 0) >= MAX_MEMBERS:
+                return 'crew_full'
+            if r[6] is not None and one("SELECT 1 WHERE %s > GetDate() - interval '1 day'", (r[6],)):
+                return 'crew_kicked'
+            if one("SELECT 1 FROM skid_character_tb WHERE serverid = %s AND memberid = %s AND teamid > 0 AND cid <> %s AND state = 'P'",
+                   (sid, str(r[5]), who)):
+                return 'crew_account'
+            return ''
+
+        def research_rows():
+            out = []
+            for r in xlt(D, 'TeamResearchTable.xlt')[3:]:
+                if len(r) > 10 and r[1].strip():
+                    out.append({'id': r[1].strip(), 'item': r[2].strip(), 'kind': r[3].strip(), 'count': num(r[4]) or 1, 'desc': r[5].strip(),
+                                'level': num(r[6]), 'point': num(r[7]), 'tech': '' if r[8].strip() in ('', 'n/a') else r[8].strip(),
+                                'seconds': num(r[9]), 'price': num(r[10])})
+            return out
+
+        def level_of(exp):
+            lv = 0
+            for r in xlt(D, 'TeamLevelExpBuffTable.xlt')[3:]:
+                if len(r) > 3 and r[1].strip().isdigit() and exp > 0 and exp >= num(r[3]):
+                    lv = max(lv, int(r[1]))
+            return lv
+
+        def assist_pct(a):
+            """the % of a crew buff: AL_EX_020 = 2.0 %, a_mito_2 / a_chance_2 = 2 %, else the VisualItem row's text (+N%)."""
+            a = (a or '').strip()
+            if not a:
+                return 0
+            m = re.match(r'(?i)^al_ex_(\d+)$', a)
+            if m:
+                return int(m.group(1)) / 10
+            m = re.match(r'(?i)^a_(?:mito|chance)_(\d+)$', a)
+            if m:
+                return int(m.group(1))
+            for r in xlt(D, 'VisualItem.xlt'):
+                if len(r) > 6 and r[6].strip().lower() == a.lower():
+                    m = re.search(r'\+(\d+(?:\.\d+)?)%', r[5])
+                    if m:
+                        return float(m.group(1))
+            return None                     # a buff whose amount is only in the client's Assist table
+
+        def contrib_of(who):
+            if not has_table('skid_teamcontrib_tb'):
+                return 0
+            r = one('SELECT teamexp, spent FROM skid_teamcontrib_tb WHERE serverid = %s AND cid = %s AND tid = %s', (sid, who, tid))
+            return (int(r[0] or 0) // 1000 - int(r[1] or 0)) if r else 0
+
+        def news(text):
+            if has_table('skid_teamevent_tb'):
+                cur.execute('INSERT INTO skid_teamevent_tb(serverid, tid, board, text, time) VALUES (%s, %s, %s, %s, %s)',
+                            (sid, tid, 0x408, text[:128], int(time.time())))
+
+        def crew_extra(tid, exp, points):
+            now = int(time.time())
+            done = {str(a).strip(): int(b or 0) for a, b in rows('SELECT researchid, endtime FROM skid_teamresearch_tb WHERE serverid = %s AND tid = %s',
+                                                               (sid, tid))} if has_table('skid_teamresearch_tb') else {}
+            research = []
+            for r in research_rows():
+                end = done.get(r['id'])
+                r['state'] = 'done' if end is not None and end <= now else 'running' if end else 'open'
+                r['ends'] = time.strftime('%Y-%m-%d %H:%M', time.localtime(end)) if end else ''
+                research.append(r)
+            welfare = []
+            for r in xlt(D, 'TeamLevelExpBuffTable.xlt')[3:]:
+                if len(r) > 7 and r[1].strip().isdigit():
+                    welfare.append({'level': int(r[1]), 'need': num(r[3]), 'exp': assist_pct(r[5]), 'mito': assist_pct(r[6]), 'parts': assist_pct(r[7])})
+            nxt = next((w['need'] for w in welfare if w['need'] > exp), 0)
+            board = lambda b: [{'text': str(a), 'time': time.strftime('%Y-%m-%d %H:%M', time.localtime(int(c or 0)))} for a, c in rows(
+                'SELECT text, time FROM skid_teamevent_tb WHERE serverid = %s AND tid = %s AND board = %s ORDER BY id DESC LIMIT 30', (sid, tid, b))] \
+                if has_table('skid_teamevent_tb') else []
+            contrib = []
+            if has_table('skid_teamcontrib_tb'):
+                for c, n, x, sp in rows("""SELECT a.cid, a.cname, coalesce(k.teamexp, 0), coalesce(k.spent, 0) FROM skid_character_tb a
+                        LEFT JOIN skid_teamcontrib_tb k ON k.serverid = a.serverid AND k.cid = a.cid AND k.tid = a.teamid
+                        WHERE a.serverid = %s AND a.teamid = %s AND a.state = 'P' ORDER BY 3 DESC, a.cname""", (sid, tid)):
+                    contrib.append({'cid': int(c), 'name': str(n), 'exp': int(x or 0), 'points': int(x or 0) // 1000 - int(sp or 0)})
+            own = one('SELECT ownchannel FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, tid))
+            return {'research': research, 'welfare': welfare, 'next_exp': nxt, 'news': board(0x408), 'activity': board(0x409),
+                    'contrib': contrib, 'my_contrib': contrib_of(cid), 'channels': str(own[0] or '') if own and own[0] else '', 'coin': coin}
+
+        if what == 'crew':
+            out = dict(base, crew=None, rank=my_rank, members=[], requests=[], crews=[],
+                       can_create=level >= CREATE_LEVEL and gold >= CREATE_FEE, create_level=CREATE_LEVEL, create_fee=CREATE_FEE)
+            if t:
+                online = set(n.lower() for n in req.get('online', []))
+                exp = points = 0
+                intro = ''
+                if has_table('skid_team2016_tb'):
+                    x = one('SELECT teamexp, rpoint, news FROM skid_team2016_tb WHERE serverid = %s AND tid = %s', (sid, tid))
+                    if x:
+                        exp, points, intro = int(x[0] or 0), int(x[1] or 0), str(x[2] or '')
+                lv = level_of(exp)
+                out['crew'] = {'tid': tid, 'mark': int(t[1] or 1), 'name': str(t[2]), 'desc': str(t[3] or ''), 'intro': intro,
+                               'points': int(t[4] or 0), 'ranking': int(t[5] or 0), 'wins': int(t[6] or 0), 'state': str(t[7] or 'A').strip(),
+                               'master_cid': int(t[8] or 0), 'master': str(t[9] or ''), 'created': str(t[10])[:10] if t[10] else '',
+                               'closes': str(t[11])[:16] if t[11] else '', 'count': int(t[12] or 0), 'max': MAX_MEMBERS,
+                               'exp': exp, 'level': lv, 'rpoints': points}
+                try:
+                    from odc_helper import team_mark
+                    out['crew']['mark_img'] = team_mark(one, out['crew']['mark'])
+                except Exception:
+                    out['crew']['mark_img'] = None
+                out['members'] = [{'cid': int(c), 'name': str(n), 'rank': int(rk or MEMBER), 'level': int(l or 0),
+                                   'joined': str(j)[:10] if j else '', 'online': str(n).lower() in online}
+                                  for c, n, rk, l, j in rows("""SELECT cid, cname, teamrank, nlevel, teamjoindate FROM skid_character_tb
+                                      WHERE serverid = %s AND teamid = %s AND state = 'P' ORDER BY teamrank, nlevel DESC, cname""", (sid, tid))]
+                if has_table('skid_teamreq_tb'):
+                    out['requests'] = [{'cid': int(c), 'name': str(n), 'level': int(l or 0), 'date': str(d)[:16] if d else ''}
+                                       for c, n, l, d in rows("""SELECT a.cid, a.cname, a.nlevel, r.time FROM skid_teamreq_tb r
+                                           JOIN skid_character_tb a ON a.serverid = r.serverid AND a.cid = r.cid AND a.state = 'P'
+                                           WHERE r.serverid = %s AND r.tid = %s AND r.time > GetDate() - interval '7 days' ORDER BY r.time""",
+                                                          (sid, tid))]
+                out.update(crew_extra(tid, exp, points))
+            else:
+                out['crews'] = [{'tid': int(x), 'name': str(n), 'master': str(m or ''), 'members': int(c or 0), 'points': int(p or 0),
+                                 'wins': int(w or 0)} for x, n, m, c, p, w in rows(
+                                     """SELECT tid, teamname, cname, membercnt, teampoint, channelwincnt FROM skid_team_tb
+                                        WHERE serverid = %s AND teamstate = 'A' ORDER BY teampoint DESC, channelwincnt DESC, tid""", (sid,))]
+            return out
+
+        if what == 'crew_create':
+            name = (req.get('name') or '').strip()[:12]
+            if not name:
+                return {'error': 'crew_name'}
+            if t:
+                return {'error': 'crew_in_one'}
+            if level < CREATE_LEVEL:
+                return {'error': 'crew_level'}
+            if one('SELECT 1 FROM skid_team_tb WHERE serverid = %s AND uteamname = upper(%s)', (sid, name)):
+                return {'error': 'crew_name_used'}
+            if not pay(mito=CREATE_FEE):
+                return {'error': 'no_mito'}
+            r = one("""INSERT INTO skid_team_tb(serverid, tmarkid, teamname, uteamname, teamdesc, teamlevel, teampoint, membercnt, cid, cname,
+                       teamstate, teamurl, uteamurl, createdate, lastdate) VALUES (%s, %s, %s, upper(%s), %s, 0, 0, 1, %s, %s, 'A', '', '',
+                       GetDate(), GetDate()) RETURNING tid""", (sid, 1, name, name, (req.get('desc') or '')[:80], cid, cname))
+            set_team(cid, int(r[0]), MASTER, joined=True)
+            return {'name': name}
+
+        if what == 'crew_join':                      # GM: straight in, as if the master had accepted
+            x = int(req.get('tid', 0))
+            why = can_join(cid, x)
+            if why:
+                return {'error': why}
+            set_team(cid, x, MEMBER, joined=True)
+            recount(x)
+            if has_table('skid_teamreq_tb'):
+                cur.execute('DELETE FROM skid_teamreq_tb WHERE serverid = %s AND cid = %s', (sid, cid))
+            return {'name': str(one('SELECT teamname FROM skid_team_tb WHERE serverid = %s AND tid = %s', (sid, x))[0])}
+
+        if not t:
+            return {'error': 'crew_none'}
+
+        if what == 'crew_leave':
+            if my_rank == MASTER:
+                return {'error': 'crew_master_leave'}
+            set_team(cid, -1, -1, left=True)
+            recount(tid)
+            return {'name': str(t[2])}
+
+        if what == 'crew_donate':                   # crewlevel.donate: Mito 1 point per 100, OMD Gold Mark (G Coin) 1 point each
+            amount = int(req.get('amount', 0))
+            kind = req.get('kind')
+            if kind == 'mito':
+                amount -= amount % 100
+                if amount < 100:
+                    return {'error': 'crew_amount'}
+                if not pay(mito=amount):
+                    return {'error': 'no_mito'}
+                gained = amount // 100
+            else:
+                if amount <= 0:
+                    return {'error': 'crew_amount'}
+                if not pay(cc=amount):
+                    return {'error': 'no_cc'}
+                gained = amount
+            if not has_table('skid_team2016_tb'):
+                return {'error': 'crew_2016'}
+            cur.execute('INSERT INTO skid_team2016_tb(serverid, tid, teamexp, rpoint) VALUES (%s, %s, 0, 0) ON CONFLICT DO NOTHING', (sid, tid))
+            cur.execute('UPDATE skid_team2016_tb SET rpoint = rpoint + %s WHERE serverid = %s AND tid = %s', (gained, sid, tid))
+            news(f'{cname} contributed {amount} {"Mito" if kind == "mito" else "OMD Gold Mark"}.')
+            return {'name': str(t[2]), 'gained': gained}
+
+        if what == 'crew_buy':                      # crewlevel.buy_item: a finished research's item for contribution points
+            rid = str(req.get('rid', ''))
+            row = next((r for r in research_rows() if r['id'] == rid), None)
+            end = one('SELECT endtime FROM skid_teamresearch_tb WHERE serverid = %s AND tid = %s AND researchid = %s', (sid, tid, rid)) \
+                if has_table('skid_teamresearch_tb') else None
+            if not row or not end or int(end[0] or 0) > int(time.time()):
+                return {'error': 'crew_not_researched'}
+            if contrib_of(cid) < row['price']:
+                return {'error': 'crew_contrib'}
+            cur.execute("""INSERT INTO skid_teamcontrib_tb(serverid, cid, tid, teamexp, spent) VALUES (%s, %s, %s, 0, %s)
+                           ON CONFLICT (serverid, cid, tid) DO UPDATE SET spent = skid_teamcontrib_tb.spent + EXCLUDED.spent""", (sid, cid, tid, row['price']))
+            if row['kind'].lower() == 'visualitem':
+                gid = int(one(NEXT_GID_SQL)[0])
+                inv = max([int(r[0]) for r in rows('SELECT invenidx FROM skid_vsitem_tb WHERE serverid = %s AND cid = %s', (sid, cid))] + [61]) + 1
+                cur.execute('INSERT INTO skid_vsitem_tb(serverid, cid, cname, gid, itemid, invenidx, carid, state, item_data, period, ctime, utime)'
+                            ' VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)', (sid, cid, cname, gid, row['item'], inv, 0, 0, '', row['count'], int(time.time()), 0))
+            else:
+                give_item(row['item'], row['count'])
+            return {'name': row['desc']}
+
+        if what == 'crew_note':                     # Note to Teammate: a message to every other member (mail.py's table)
+            text = (req.get('text') or '').strip()[:80]
+            if not text:
+                return {'error': 'crew_text'}
+            n = 0
+            for (oid,) in rows("SELECT cid FROM skid_character_tb WHERE serverid = %s AND teamid = %s AND state = 'P' AND cid <> %s", (sid, tid, cid)):
+                cur.execute("""INSERT INTO skid_msg_tb(serverid, receiver_id, sender_id, sname, msgkind, msgstate, subject, content, gold, item, senddate)
+                               VALUES (%s,%s,%s,%s,0,'N',%s,%s,0,'',GetDate())""", (sid, int(oid), cid, cname, '[TEAM]', text))
+                n += 1
+            return {'name': str(n)}
+
+        # the rest: the crew master only (crews.master_check)
+        if my_rank != MASTER:
+            return {'error': 'crew_not_master'}
+        who = int(req.get('who', 0))
+
+        if what in ('crew_kick', 'crew_rank', 'crew_master'):
+            r = member_row(who)
+            if not r or r[3] is None or int(r[3]) != tid or who == cid:
+                return {'error': 'no_runner'}
+            if what == 'crew_kick':
+                set_team(who, -1, -1, kicked=True)
+                recount(tid)
+            elif what == 'crew_rank':
+                rank = FIRST if int(req.get('rank', MEMBER)) == FIRST else MEMBER
+                cur.execute('UPDATE skid_character_tb SET teamrank = %s WHERE serverid = %s AND cid = %s AND teamid = %s', (rank, sid, who, tid))
+            else:
+                if int(r[2] or 0) < CREATE_LEVEL:
+                    return {'error': 'crew_master_level'}
+                cur.execute('UPDATE skid_character_tb SET teamrank = %s WHERE serverid = %s AND cid = %s AND teamid = %s', (FIRST, sid, cid, tid))
+                cur.execute('UPDATE skid_character_tb SET teamrank = %s WHERE serverid = %s AND cid = %s AND teamid = %s', (MASTER, sid, who, tid))
+                cur.execute('UPDATE skid_team_tb SET cid = %s, cname = %s WHERE serverid = %s AND tid = %s', (who, str(r[1]), sid, tid))
+            return {'name': str(r[1])}
+
+        if what in ('crew_accept', 'crew_reject'):
+            if what == 'crew_accept':
+                why = can_join(who, tid)
+                if why:
+                    return {'error': why}
+                set_team(who, tid, MEMBER, joined=True)
+                recount(tid)
+            if has_table('skid_teamreq_tb'):
+                cur.execute('DELETE FROM skid_teamreq_tb WHERE serverid = %s AND tid = %s AND cid = %s', (sid, tid, who))
+            r = member_row(who)
+            return {'name': str(r[1]) if r else ''}
+
+        if what == 'crew_desc':
+            text = (req.get('text') or '').replace('\r', '')
+            cur.execute('UPDATE skid_team_tb SET teamdesc = %s WHERE serverid = %s AND tid = %s', (text[:80], sid, tid))
+            if has_table('skid_team2016_tb'):
+                cur.execute("""INSERT INTO skid_team2016_tb(serverid, tid, teamexp, rpoint, news) VALUES (%s, %s, 0, 0, %s)
+                               ON CONFLICT (serverid, tid) DO UPDATE SET news = EXCLUDED.news""", (sid, tid, text[:255]))
+            return {'name': str(t[2])}
+
+        if what == 'crew_research':                 # crewlevel.start_research: master, level, the research before it, one at a time, points
+            rid = str(req.get('rid', ''))
+            row = next((r for r in research_rows() if r['id'] == rid), None)
+            if not row or not has_table('skid_teamresearch_tb') or not has_table('skid_team2016_tb'):
+                return {'error': 'crew_research_bad'}
+            now = int(time.time())
+            done = {str(a).strip(): int(b or 0) for a, b in rows('SELECT researchid, endtime FROM skid_teamresearch_tb WHERE serverid = %s AND tid = %s',
+                                                               (sid, tid))}
+            x = one('SELECT teamexp, rpoint FROM skid_team2016_tb WHERE serverid = %s AND tid = %s', (sid, tid))
+            exp = int(x[0] or 0) if x else 0
+            if rid in done:
+                return {'error': 'crew_research_bad'}
+            if any(e > now for e in done.values()):
+                return {'error': 'crew_research_busy'}
+            if level_of(exp) < row['level']:
+                return {'error': 'crew_research_level'}
+            if row['tech'] and not (row['tech'] in done and done[row['tech']] <= now):
+                return {'error': 'crew_research_tech'}
+            if not one('UPDATE skid_team2016_tb SET rpoint = rpoint - %s WHERE serverid = %s AND tid = %s AND rpoint >= %s RETURNING rpoint',
+                       (row['point'], sid, tid, row['point'])):
+                return {'error': 'crew_research_points'}
+            cur.execute('INSERT INTO skid_teamresearch_tb(serverid, tid, researchid, endtime) VALUES (%s, %s, %s, %s)', (sid, tid, rid, now + row['seconds']))
+            news(f'Research started: {row["desc"]}')
+            return {'name': row['desc']}
+
+        if what == 'crew_close':                    # 7 days to cancel, as in the game (CLOSE_DAYS)
+            cur.execute("UPDATE skid_team_tb SET teamstate = 'C', closedate = GetDate() + interval '7 days' WHERE serverid = %s AND tid = %s",
+                        (sid, tid))
+            return {'name': str(t[2])}
+        if what == 'crew_reopen':
+            cur.execute("UPDATE skid_team_tb SET teamstate = 'A', closedate = NULL WHERE serverid = %s AND tid = %s", (sid, tid))
+            return {'name': str(t[2])}
+        return {'error': 'bad_cmd'}
+
     # ---------------------------------------------------------------- coupons
     if what in ('coupon', 'coupon_give'):
         rows_, kind = [], -1
@@ -221,7 +562,11 @@ def run(cmd, req, sid, cid, cur, rows, one):
                 continue
             if r[0].strip():
                 kind += 1
-            car_name = D.cars.get(num(r[6]), {}).get('name') or r[5].strip()     # the car's own name ('SS' rows: the quest cars)
+            # group 10 = the quest's coupons (the tutorial's 'SS' rows): not in the game's coupon book (user 2026-12-07:
+            # "tem um monte de coupon ss. Sendo que ele nem aparece")
+            if kind >= 10 or r[5].strip().upper() == 'SS':
+                continue
+            car_name = D.cars.get(num(r[6]), {}).get('name') or r[5].strip()
             if any(x['carId'] == num(r[6]) and x['grade'] == num(r[8]) and x['dbType'] == num(r[9]) and x['dbIdx'] == num(r[10]) for x in rows_):
                 continue
             rows_.append({'type': kind, 'index': num(r[1]), 'count': num(r[3]), 'minutes': num(r[4]), 'car': car_name, 'carId': num(r[6]),

@@ -269,6 +269,17 @@ function applyRules() {
   const c = C.config(), sets = {};
   for (const [k, key] of Object.entries(RULES)) if (typeof c[k] === 'boolean') sets[key] = c[k] ? '1' : '0';
   if (Object.keys(sets).length && fs.existsSync(emuIni())) C.iniSet(emuIni(), sets);
+  applyBots();
+}
+
+// The bots (Mods > Bots, its gear): the values the player chose, kept in the launcher's config and written into
+// emulator.ini [bots] before every start (an emulator update brings a new emulator.ini)
+function applyBots() {
+  const b = C.config().bots;
+  if (!b || !fs.existsSync(emuIni())) return;
+  const sets = {};
+  for (const [k, v] of Object.entries(b)) if (/^[a-z_]+$/.test(k)) sets['bots.' + k] = String(v);
+  if (Object.keys(sets).length) C.iniSet(emuIni(), sets);
 }
 function setRule(k, on) {
   if (!RULES[k]) throw new Error('unknown server rule ' + k);
@@ -356,6 +367,7 @@ async function startAll() {
 async function stopAll() { await stopServer(); await stopDb(); }
 
 module.exports = {
+  applyBots, emuIni,
   readRules, setRule, applyRules,
   triple, preparePython, preparePostgres, prepareRuntime, readEmuConfig, emuConfig, startDb, stopDb, dbRunning, createDb,
   cleanDump, backupDb, clientTables, startServer, stopServer, serverRunning, control, startAll, stopAll, stopContainers,

@@ -2,10 +2,12 @@
 /* The server notices (phone-style cards from the top), the game-style black tooltip of items, and the GM panel.
    Uses app.js's globals: T, t, esc, $, $$, call, toast, modal, closeModal, ICONS, loadIcons, errText, ST. */
 
-// ---- notices: one card per server event, 10 s each, ✕ closes ----
+// ---- notices: one card per server event, 10 s each (an auction sale until closed), ✕ closes ----
 const Notes = (() => {
   const LOOK = { rush: ['nkRush', 'RT', '#E07A00'], rushNow: ['nkRush', 'RT', '#E07A00'], realmatch: ['nkRm', 'RM', '#2F5FB0'],
-    event: ['nkEvent', 'EV', '#3D8A3D'], eventsOn: ['nkEvent', 'EV', '#3D8A3D'], server: ['nkServer', '!', '#B03030'] };
+    event: ['nkEvent', 'EV', '#3D8A3D'], eventsOn: ['nkEvent', 'EV', '#3D8A3D'], server: ['nkServer', '!', '#B03030'],
+    sold: ['nkAuc', 'AH', '#B8860B'], member: ['nkMember', 'MB', '#2F7A5F'], memberNew: ['nkMember', 'MB', '#2F7A5F'],
+    memberImp: ['nkMember', 'MB', '#2F7A5F'] };
   let box = null;
   const host = () => {
     if (box && document.body.contains(box)) return box;
@@ -28,13 +30,13 @@ const Notes = (() => {
     h.appendChild(el);
     const gone = () => { if (!el.parentNode) return; el.classList.add('out'); setTimeout(() => el.remove(), 380); };
     el.querySelector('.x').onclick = gone;
-    setTimeout(gone, 10000);
+    if (n.kind !== 'sold') setTimeout(gone, 10000);   // a sale stays until closed (user: missed one, 2026-12-05)
   }
   return { push };
 })();
 if (window.odc && window.odc.on) window.odc.on('notice', (n) => Notes.push(n));
 
-// ---- the black tooltip: any element with data-tip='{"name":..,"desc":..,"lines":[..]}' ----
+// ---- the black tooltip: any element with data-tip='{"name":..,"desc":..,"lines":[..],"icon":ICONS key}' ----
 const Tip = (() => {
   let el = null;
   const box = () => { if (!el) { el = document.createElement('div'); el.id = 'tipbox'; el.setAttribute('role', 'tooltip'); document.body.appendChild(el); } return el; };
@@ -45,7 +47,9 @@ const Tip = (() => {
     let d; try { d = JSON.parse(src.dataset.tip); } catch { return; }
     const b = box();
     const desc = String(d.desc || '').replace(/:::(.*?):::\n?/g, '[$1]\n').trim();
-    b.innerHTML = `<div class="n">${esc(d.name || '')}</div>${desc ? `<div class="d">${esc(desc)}</div>` : ''}${(d.lines || []).filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('')}`;
+    // d.icon: an ICONS key; the item's picture on top, as the game's own tooltip (user, 2026-12-05: the auction)
+    const pic = d.icon && typeof ICONS !== 'undefined' ? ICONS.get(d.icon) : '';
+    b.innerHTML = `${pic ? `<img class="pic" src="${pic}" alt="">` : ''}<div class="n">${esc(d.name || '')}</div>${desc ? `<div class="d">${esc(desc)}</div>` : ''}${(d.lines || []).filter(Boolean).map((x) => (typeof x === 'object' ? `<div class="${esc(x.c || '')}">${esc(x.t)}</div>` : `<div>${esc(x)}</div>`)).join('')}`;
     b.style.visibility = 'hidden'; b.style.left = '0px'; b.style.top = '0px';
     const r = src.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
     const bw = b.offsetWidth, bh = b.offsetHeight;
@@ -195,7 +199,7 @@ async function openAuction(accId, chars, firstCid, back) {
     const who = chars.find((c) => c.cid === cid);
     const state = !it ? '' : it.cid === cid ? T.aucOwn : it.price > data.mito ? T.aucNoMoney : T.aucCanBuy;
     const types = kind === 'item' ? T.aucTypesItem : kind === 'car' ? T.aucTypesCar : null;
-    const row = (x) => `<tr class="${x.serial === sel ? 'on' : ''}" data-ser="${x.serial}"${Tip.attr({ name: x.name, desc: x.desc, lines: [x.grade ? `${x.grade} · +${x.value || ''}` : '', x.catName || '', x.id] })}>
+    const row = (x) => `<tr class="${x.serial === sel ? 'on' : ''}" data-ser="${x.serial}"${Tip.attr({ name: x.name, desc: x.desc, icon: x.icon, lines: [x.grade ? `${x.grade} · +${x.value || ''}` : '', x.catName || '', x.id] })}>
       <td>${kind === 'drift' ? esc(x.catName) : kind === 'car' ? 'V' + x.grade : x.level}</td>
       <td><span class="nmw">${ICONS.get(x.icon) ? `<img src="${ICONS.get(x.icon)}" alt="">` : ''}${esc(x.name)}${x.grade && kind === 'item' ? ` (${esc(x.grade)})` : ''}</span></td>
       <td>${Number(x.price).toLocaleString()}</td><td>${kind === 'item' ? x.count : x.left}</td><td>${esc(x.seller)}</td>
@@ -253,7 +257,7 @@ async function openMore(accId, chars, cid, back, gm) {
 // ---- the More windows: one frame (title, character chips, Mito / CC, ← Menu, ✕) around each page ----
 const MORE_PAGES = {};
 async function openMoreWindow(page, accId, chars, cid, back, gm) {
-  const title = { community: T.moreCommunity, ranking: T.moreRanking, coupon: T.moreCoupon, license: T.moreLicense, skill: T.moreSkill, shop: T.moreShop, gotcha: T.moreGotcha }[page];
+  const title = { crew: T.crew, community: T.moreCommunity, ranking: T.moreRanking, coupon: T.moreCoupon, license: T.moreLicense, skill: T.moreSkill, shop: T.moreShop, gotcha: T.moreGotcha }[page];
   const ctx = { accId, chars, cid: cid || (chars[0] && chars[0].cid), back, gm: !!gm, msg: '' };
   const frame = (body, sub) => {
     if (ctx.cleanup) { try { ctx.cleanup(); } catch { /* gone */ } ctx.cleanup = null; }

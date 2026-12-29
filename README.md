@@ -50,6 +50,11 @@ What it does:
   still need review).
 - **More**: auction house, GM panel, community, rankings, Coupon Book, licenses, production skill book and Gotcha.
 - **Server settings**: local server, another IP, or a server found on the local network (LAN); option parts on / off.
+- **Bots** (optional mod, off by default; 2016 client): simulated drivers (an enhanced version of the Rice bots) that drive,
+  chat, race in the Battle Zone and trade. Each character can create up to 5 bots of his own, train them (4 stats and
+  bonuses), manage their cars and items, and send them to deliveries, Chase HUV, Rush or races from the bots' map or a
+  tab over the game. Still in progress: Undercity and Neo City not done, some cases not tested.
+- **Map** (players and bots on the server) and **Members** (other computers playing on this server, let in by the host).
 - **Video settings** written into the client's `goption.ini` (resolution up to your screen's, window / fullscreen,
   HUD, quality, motion blur...).
 - **Linux**: picks a Proton by itself and has a Proton menu (switch, download GE-Proton, import). **Windows**: fixes

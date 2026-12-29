@@ -1,10 +1,25 @@
 'use strict';
-/* The seven More windows on the server's own tables (helper odc_more.py): Community, Ranking, Coupon Book, Licenses,
-   Production Skill Book, Drift Shop and Gotcha. Viewing works with the game open; a change needs the game closed.
+/* The More windows on the server's own tables (helper odc_more.py): Community, Ranking, Coupon Book, Licenses,
+   Production Skill Book, Drift Shop and Gotcha, and the Crew window (the Crew button of a character). Viewing works with the game open; a change needs the game closed.
    Uses app.js / panels.js globals: T, t, esc, $, $$, ICONS, loadIcons, errText, Tip, MORE_PAGES. */
 (function () {
   const X = {
     pt: {
+      cwTabs: { info: 'Info da crew', members: 'Membros', welfare: 'Benefícios', lab: 'Pesquisa', contrib: 'Contribuição', requests: 'Pedidos' },
+      cwIntro: 'Apresentação da crew (aberta a todos)', cwNews: 'Notícias da crew', cwNoNews: 'Nada ainda.', cwChannels: 'Canais conquistados', cwNext: 'Próximo nível: {n} EXP',
+      cwWelHead: ['', 'EXP ganha', 'Mito ganho', 'Drop de peças'], cwWelRow: 'Nível {n}', cwWelNow: 'Efeito atual', cwWelHelp: '1% da EXP ganha pelos membros vai para a EXP da crew.',
+      cwLabList: 'Pesquisas da crew (o líder inicia)', cwShop: 'Loja exclusiva da crew', cwCost: 'Custo: {n} pontos de pesquisa', cwNeedLv: 'Nível da crew: {n}', cwTime: 'Tempo: {n} dia(s)',
+      cwDo: 'Pesquisar', cwRunning: 'Em andamento até {d}', cwDoneR: '✓ Pesquisado', cwBuy: 'Comprar ({n} pts de contribuição)', cwShopEmpty: 'As pesquisas concluídas aparecem aqui.',
+      cwMyContrib: 'Seus pontos de contribuição: {n}', cwRankHead: ['#', 'Nome', 'EXP distribuída', 'Pontos de contribuição'], cwDonate: 'Contribuir', cwDonMito: 'Mito (1 ponto de pesquisa a cada 100)',
+      cwDonCoin: 'OMD Gold Mark / G Coin (1 ponto cada)', cwDonHelp: '1 ponto de contribuição a cada 1.000 de EXP distribuída. 1% da sua EXP vai automaticamente para a crew.', cwGot: '✓ +{n} pontos de pesquisa.',
+      cwNote: 'Nota para a crew', cwNoteSend: 'Enviar para todos', cwNoteSent: '✓ Nota enviada para {n} membro(s).', cwNotePh: 'Mensagem para os membros (até 80 letras)',
+      cwSub: 'A crew do corredor, como o servidor guarda (a mesma do jogo).', cwMaster: 'Líder', cwMembers: 'Membros', cwRequests: 'Pedidos', cwPoints: 'Pontos', cwWins: 'Vitórias', cwRanking: 'Ranking', cwRp: 'Pontos de pesquisa', cwCreated: 'Criada em',
+      cwLevel: 'Nível da crew', cwExp: 'EXP da crew', cwRanks: ['', 'Líder', 'Sub-líder', 'Membro'], cwJoined: 'Entrou em', cwStatus: 'Status', cwNoDesc: 'Sem descrição.', cwDesc: 'Descrição', cwSaveDesc: 'Salvar descrição',
+      cwLeave: 'Sair da crew', cwClose: 'Fechar a crew', cwReopen: 'Cancelar o fechamento', cwClosing: 'A crew está fechando: some em {d}.', cwPromote: 'Promover a sub-líder', cwDemote: 'Rebaixar a membro', cwHand: 'Passar a liderança', cwKick: 'Expulsar',
+      cwPick: 'Escolha um membro na lista.', cwAccept: 'Aceitar', cwReject: 'Recusar', cwNoReq: 'Nenhum pedido para entrar.', cwNone: 'Sem crew', cwNoneSub: 'Este corredor ainda não está em nenhuma crew.', cwNew: 'Nome da nova crew',
+      cwCreate: 'Criar crew', cwRules: 'Criar: nível {l} ou mais e {f} Mito. Para entrar numa crew, peça no jogo (o líder aprova).', cwJoin: 'Entrar (GM)', cwCrews: 'Crews do servidor', cwNoCrews: 'Nenhuma crew no servidor ainda.',
+      cwLeaveQ: 'Sair da crew {n}?', cwKickQ: 'Expulsar {n} da crew? Ele só pode entrar numa crew de novo depois de 24 h.', cwHandQ: 'Passar a liderança para {n}? Você vira sub-líder.', cwCloseQ: 'Fechar a crew {n}? Ela some em 7 dias (dá para cancelar antes).',
+      cwDone: '✓ Feito ({n}).', cwMasterOnly: 'Só o líder pode mudar isso.',
       mSubCom: 'Amigos, bloqueados e mensagens (Communication Zone).', mSubRank: 'Ranking do mês e das crews.', mSubCp: 'Cupons de carro: complete o requisito e troque na concessionária.',
       mSubLic: 'Licenças do corredor e o dinheiro de posse do mês.', mSubSk: 'Livros de fabricação aprendidos e o nível de fabricação.', mSubShop: 'Itens visuais e de tuning para o carro escolhido.', mSubGot: 'Cápsulas de carro por CC ou Mito.',
       cFriends: 'Lista de amigos', cAdd: 'Adicionar', cDel: 'Remover', cBlocks: 'Lista de bloqueio', cBlock: 'Bloquear', cUnblock: 'Desbloquear', cInbox: 'Caixa de entrada', cSaved: 'Salvas', cNew: 'Nova mensagem',
@@ -17,7 +32,7 @@
       cpMinutes: 'minutos', cpTimes: 'vezes', cpPrice: 'Preço de compra', cpReqT: 'Requisito', cpReqLine: '{r} ({n} {u})', cpLevel: 'Nível necessário', cpLvl: 'Lv. ({n}) ou mais', cpSpeed: 'Velocidade', cpAccel: 'Aceleração', cpDura: 'Resistência', cpBoost: 'Boost', cpReqLong: ['Vitórias na Battle Zone', 'Entregas feitas', 'Perseguições vencidas', 'Combos feitos', 'Tempo dirigindo', 'Drifts feitos', 'Skill Pass feitos', 'Saltos feitos', 'Tempo na contramão', 'Modos de jogo concluídos', 'Quest concluída'],
       cpReq: ['Battle Zone', 'Delivery', 'Chase', 'Combo', 'Driving Time', 'Drift', 'Skill Pass', 'Jump', 'Reckless', 'GameMode', 'Quest'], cpNeed: '[ Requisito ]', cpNow: '[ Agora ]', cpNot: 'Ainda não completou', cpReady: '★ Cupom pronto: troque na concessionária.', cpTaken: '✓ Cupom já recebido.',
       cpCoupon: '★ Cupom', cpHelp: '1. Ganhe o cupom completando o requisito. 2. Troque na concessionária do Battledome.', cpGive: 'Dar o cupom (GM)', cpGiven: '✓ Cupom {n} entregue no inventário.', cpMin: 'min',
-      lMoney: 'Dinheiro de posse das licenças:', lCount: '{n} de {m} licenças', lHas: '✓ Tem esta licença', lHasnt: 'Não tem esta licença', lEffect: 'Efeito', lCond: 'Como ganhar', lGive: 'Dar a licença (GM)', lTake: 'Tirar a licença (GM)', lHelp: 'O dinheiro de posse zera todo dia 1º; o valor depende das licenças que o corredor tem.',
+      lMoney: 'Dinheiro de posse das licenças:', lCount: '{n} de {m} licenças', lHas: '✓ Tem esta licença', lHasnt: 'Não tem esta licença', lEffect: 'Efeito', lCond: 'Como ganhar', lProg: '{n} de {m} feitos', lGive: 'Dar a licença (GM)', lTake: 'Tirar a licença (GM)', lHelp: 'O dinheiro de posse zera todo dia 1º; o valor depende das licenças que o corredor tem.',
       skLevel: 'Nível de fabricação', skGroups: { low: 'Habilidade baixa', med: 'Habilidade média', high: 'Habilidade alta', 'very high': 'Habilidade máxima', level: 'Habilidade de nível' }, skHelp: 'O nível sobe com a experiência de fabricar itens dos livros.',
       skLearned: '✓ Aprendido', skNot: 'Não aprendido', skReq: 'Nível de fabricação {n}', skMats: 'Materiais', skMakes: 'Fabrica', skLearn: 'Ensinar (GM)', skForget: 'Esquecer (GM)',
       dsFull: 'Só o carro (tela cheia)', dsScene: 'Trocar cenário: loja / garagem', dsHomeHint: 'Escolha Visual, Tuning ou Outros para ver os itens que servem neste carro.', dsSelList: 'Seleção', dsBuyAll: 'Comprar itens equipados', dsDefault: 'Padrão', dsCategory: 'Categoria', dsPurchase: 'Comprar', dsCheckout: 'Finalizar compra', dsPeriod: 'Período', dsDays: '{n} dias', dsForever: 'Permanente', dsTotal: 'Total:', dsSubs: { AERO: 'Aero', AERO_ADV: 'Aero', BOOSTER: 'Booster', TIREWHEEL: 'Pneus / Rodas', AEROWING: 'Aero Wing', BOOSTERWING: 'Booster Wing', 'Air Duct': 'Air Duct', TIRE: 'Pneu', GLOSSTIRE: 'Pneu brilhante', SPOILER: 'Spoiler', CARREMODELING: 'Modificar carro', PAINT: 'Pintura', PAINTHIGHGLOSS: 'Pintura', UNDERNEON: 'Neon', WINDOWTINTING: 'Vidro', DECAL: 'Decal', NUMBERPLATE: 'Placa', SOUND: 'Som', STICKERLICENSE: 'Adesivo' }, ctlTitle: 'Carro', ctlLeft: 'Seta esquerda', ctlRight: 'Seta direita', ctlHazard: 'Pisca-alerta', ctlBrake: 'Luz de freio', ctlHead: 'Faróis', ctlSteer: 'Virar as rodas (até 65°; duplo clique centraliza)', ctlFold: 'Mostrar / esconder os controles', ctlAuto: 'Girar sozinho',
@@ -26,9 +41,24 @@
       shStats: ['Velocidade', 'Aceleração', 'Choque', 'Boost'], shGrade: 'Desempenho do carro (V1-V9)',
       gSelCC: 'Escolher CC', gSelMito: 'Escolher Mito', gMyCC: 'Meu CC', gMyMito: 'Meu Mito', gCostCC: 'Custo CC Gotcha (x1)', gCostMito: 'Custo Mito Gotcha (x1)', gChances: 'Chance de sair:', gCongrats: 'Parabéns, você ganhou:', gBoxNote: 'A caixa do carro foi para o inventário. Abra a caixa e o carro entra numa vaga da garagem.', gPointsNote: 'Os Capsule Points foram para o inventário.',
       gTitle: 'DRIFTCITY GOTCHA', gCC: 'CC Gotcha', gMito: 'Mito Gotcha', gSpin: 'Girar para {n}', gWon: 'Você ganhou', gPoints: '10 Capsule Points', gSlot: 'Slot {n}', gHint: 'Cada giro dá um carro dos slots (caixa de presente V1) ou 10 Capsule Points. Abra a caixa no jogo.',
-      err3: { no_runner: 'Corredor não encontrado.', already_friend: 'Já é amigo.', msg_blocked: 'Esse corredor bloqueou você.', no_item: 'Item não encontrado.', coupon_taken: 'Esse cupom já foi recebido.', shop_price: 'Esse preço não existe mais.', no_cc: 'Não tem CC suficiente.', gotcha_off: 'A Gotcha não existe nesse servidor.' },
+      err3: { crew_amount: 'Escreva um valor (Mito: a partir de 100).', crew_2016: 'Isso é da crew do cliente 2016 (a tabela não existe neste servidor).', crew_not_researched: 'A crew ainda não pesquisou isso.', crew_contrib: 'Pontos de contribuição insuficientes.', crew_text: 'Escreva a mensagem.', crew_research_bad: 'Essa pesquisa não pode ser iniciada.', crew_research_busy: 'Já tem uma pesquisa em andamento.', crew_research_level: 'O nível da crew ainda é baixo para isso.', crew_research_tech: 'Termine a pesquisa anterior primeiro.', crew_research_points: 'Pontos de pesquisa insuficientes.', no_cc: 'CC insuficiente.', no_mito: 'Mito insuficiente.', crew_name: 'Escreva o nome da crew.', crew_in_one: 'Esse corredor já está numa crew.', crew_level: 'Precisa de nível 20 para criar uma crew.', crew_name_used: 'Esse nome de crew já existe.', crew_none: 'A crew não existe mais.', crew_closing: 'Essa crew está fechando.', crew_full: 'A crew está cheia (100 membros).', crew_kicked: 'Expulso há menos de 24 h: ainda não pode entrar.', crew_account: 'Outro corredor desta conta já está numa crew.', crew_master_leave: 'O líder não pode sair: passe a liderança ou feche a crew.', crew_not_master: 'Só o líder pode fazer isso.', crew_master_level: 'O novo líder precisa ter nível 20.', no_runner: 'Corredor não encontrado.', already_friend: 'Já é amigo.', msg_blocked: 'Esse corredor bloqueou você.', no_item: 'Item não encontrado.', coupon_taken: 'Esse cupom já foi recebido.', shop_price: 'Esse preço não existe mais.', no_cc: 'Não tem CC suficiente.', gotcha_off: 'A Gotcha não existe nesse servidor.' },
     },
     en: {
+      cwTabs: { info: 'Team info', members: 'Members', welfare: 'Welfare', lab: 'Research lab', contrib: 'Contribution', requests: 'Requests' },
+      cwIntro: 'Introduce team (open to all)', cwNews: 'Team news', cwNoNews: 'Nothing yet.', cwChannels: 'Acquired channels', cwNext: 'Next level: {n} EXP',
+      cwWelHead: ['', 'Acquired EXP', 'Acquired Mito', 'Part drop'], cwWelRow: 'Team level {n}', cwWelNow: 'Applied now', cwWelHelp: "1% of the members' acquired EXP goes to the team EXP.",
+      cwLabList: 'Team research (the leader starts it)', cwShop: 'Team exclusive item shop', cwCost: 'Cost: {n} research points', cwNeedLv: 'Team level: {n}', cwTime: 'Time: {n} day(s)',
+      cwDo: 'Do research', cwRunning: 'In progress until {d}', cwDoneR: '✓ Researched', cwBuy: 'Buy ({n} contribution pts)', cwShopEmpty: 'Finished research shows up here.',
+      cwMyContrib: 'Your contribution points: {n}', cwRankHead: ['#', 'Name', 'EXP distributed', 'Contribution points'], cwDonate: 'Contribute', cwDonMito: 'Mito (1 research point per 100)',
+      cwDonCoin: 'OMD Gold Mark / G Coin (1 point each)', cwDonHelp: '1 contribution point per 1,000 EXP distributed. 1% of your EXP goes to the team by itself.', cwGot: '✓ +{n} research points.',
+      cwNote: 'Note to teammates', cwNoteSend: 'Send to all', cwNoteSent: '✓ Note sent to {n} member(s).', cwNotePh: 'Message to the members (up to 80 letters)',
+      cwSub: "The character's crew as the server keeps it (the same as in the game).", cwMaster: 'Leader', cwMembers: 'Members', cwRequests: 'Requests', cwPoints: 'Points', cwWins: 'Wins', cwRanking: 'Ranking', cwRp: 'Research points', cwCreated: 'Created',
+      cwLevel: 'Crew level', cwExp: 'Crew EXP', cwRanks: ['', 'Leader', 'Sub-leader', 'Member'], cwJoined: 'Joined', cwStatus: 'Status', cwNoDesc: 'No description.', cwDesc: 'Description', cwSaveDesc: 'Save description',
+      cwLeave: 'Leave the crew', cwClose: 'Close the crew', cwReopen: 'Cancel closing', cwClosing: 'The crew is closing: it goes on {d}.', cwPromote: 'Make sub-leader', cwDemote: 'Make member', cwHand: 'Hand over leadership', cwKick: 'Kick',
+      cwPick: 'Pick a member in the list.', cwAccept: 'Accept', cwReject: 'Reject', cwNoReq: 'No join requests.', cwNone: 'No crew', cwNoneSub: 'This character is not in a crew yet.', cwNew: 'Name of the new crew',
+      cwCreate: 'Create crew', cwRules: 'Create: level {l} or higher and {f} Mito. To join a crew, ask in the game (the leader approves).', cwJoin: 'Join (GM)', cwCrews: 'Crews on the server', cwNoCrews: 'No crew on the server yet.',
+      cwLeaveQ: 'Leave the crew {n}?', cwKickQ: 'Kick {n} from the crew? They can join a crew again only after 24 h.', cwHandQ: 'Hand the leadership to {n}? You become sub-leader.', cwCloseQ: 'Close the crew {n}? It goes in 7 days (you can cancel before).',
+      cwDone: '✓ Done ({n}).', cwMasterOnly: 'Only the leader can change this.',
       mSubCom: 'Friends, blocked and messages (Communication Zone).', mSubRank: 'Monthly and crew ranking.', mSubCp: 'Car coupons: meet the requirement and trade it at the dealer.',
       mSubLic: "The character's licenses and this month's holding money.", mSubSk: 'Learned production books and the production level.', mSubShop: 'Visual and tuning items for the chosen car.', mSubGot: 'Car capsules for CC or Mito.',
       cFriends: 'Friend list', cAdd: 'Add', cDel: 'Remove', cBlocks: 'Block list', cBlock: 'Block', cUnblock: 'Unblock', cInbox: 'Inbox', cSaved: 'Saved', cNew: 'New message',
@@ -41,7 +71,7 @@
       cpMinutes: 'minutes', cpTimes: 'times', cpPrice: 'Purchase price', cpReqT: 'Requirements', cpReqLine: '{r} ({n} {u})', cpLevel: 'Necessary level', cpLvl: 'Lv. ({n}) or higher', cpSpeed: 'Speed', cpAccel: 'Accel.', cpDura: 'Dura.', cpBoost: 'Boost', cpReqLong: ['Battle Zone wins', 'Deliveries made', 'Chases won', 'Combos performed', 'Driving time', 'Number of drifts performed', 'Skill passes made', 'Jumps made', 'Reckless driving time', 'Game modes completed', 'Quest cleared'],
       cpReq: ['Battle Zone', 'Delivery', 'Chase', 'Combo', 'Driving Time', 'Drift', 'Skill Pass', 'Jump', 'Reckless', 'GameMode', 'Quest'], cpNeed: '[ Requirement ]', cpNow: '[ Now ]', cpNot: 'Not completed yet', cpReady: '★ Coupon ready: trade it at the dealer.', cpTaken: '✓ Coupon already received.',
       cpCoupon: '★ Coupon', cpHelp: '1. Earn the coupon by meeting the requirement. 2. Trade it at the Battledome dealer.', cpGive: 'Give the coupon (GM)', cpGiven: '✓ Coupon {n} put in the inventory.', cpMin: 'min',
-      lMoney: 'License holding money:', lCount: '{n} of {m} licenses', lHas: '✓ Has this license', lHasnt: "Doesn't have this license", lEffect: 'Effect', lCond: 'How to get it', lGive: 'Give the license (GM)', lTake: 'Take the license (GM)', lHelp: 'Holding money resets on the 1st of every month; the amount depends on the licenses held.',
+      lMoney: 'License holding money:', lCount: '{n} of {m} licenses', lHas: '✓ Has this license', lHasnt: "Doesn't have this license", lEffect: 'Effect', lCond: 'How to get it', lProg: '{n} of {m} done', lGive: 'Give the license (GM)', lTake: 'Take the license (GM)', lHelp: 'Holding money resets on the 1st of every month; the amount depends on the licenses held.',
       skLevel: 'Production level', skGroups: { low: 'Low skill', med: 'Medium skill', high: 'High skill', 'very high': 'Top skill', level: 'Level skill' }, skHelp: 'The level rises with the experience of making items from the books.',
       skLearned: '✓ Learned', skNot: 'Not learned', skReq: 'Production level {n}', skMats: 'Materials', skMakes: 'Makes', skLearn: 'Teach (GM)', skForget: 'Forget (GM)',
       dsFull: 'Car only (full window)', dsScene: 'Switch backdrop: shop / garage', dsHomeHint: 'Pick Visual, Tuning or Others to see the items that fit this car.', dsSelList: 'Selection', dsBuyAll: 'Purchase equipped items', dsDefault: 'Default', dsCategory: 'Category', dsPurchase: 'Purchase', dsCheckout: 'Checkout', dsPeriod: 'Period', dsDays: '{n} days', dsForever: 'Permanent', dsTotal: 'Total:', dsSubs: { AERO: 'Aero', AERO_ADV: 'Aero', BOOSTER: 'Booster', TIREWHEEL: 'Tire Wheel', AEROWING: 'Aero Wing', BOOSTERWING: 'Booster Wing', 'Air Duct': 'Air Duct', TIRE: 'Tire', GLOSSTIRE: 'Glossy tire', SPOILER: 'Spoiler', CARREMODELING: 'Modify car', PAINT: 'Paint', PAINTHIGHGLOSS: 'Paint', UNDERNEON: 'Neon', WINDOWTINTING: 'Window', DECAL: 'Decal', NUMBERPLATE: 'Plate', SOUND: 'Sound', STICKERLICENSE: 'Sticker' }, ctlTitle: 'Car', ctlLeft: 'Left indicator', ctlRight: 'Right indicator', ctlHazard: 'Hazard lights', ctlBrake: 'Brake light', ctlHead: 'Head lights', ctlSteer: 'Turn the wheels (up to 65°; double-click centres)', ctlFold: 'Show / hide the controls', ctlAuto: 'Turn by itself',
@@ -50,9 +80,24 @@
       shStats: ['Speed', 'Accel', 'Crash', 'Boost'], shGrade: 'Car performance (V1-V9)',
       gSelCC: 'Select CC', gSelMito: 'Select Mito', gMyCC: 'My CC', gMyMito: 'My Mito', gCostCC: 'CC Gotcha cost (x1)', gCostMito: 'Mito Gotcha cost (x1)', gChances: 'Chance:', gCongrats: 'Congratulations, you won:', gBoxNote: 'The car box went to the inventory. Open it and the car takes a spot in the garage.', gPointsNote: 'The Capsule Points went to the inventory.',
       gTitle: 'DRIFTCITY GOTCHA', gCC: 'CC Gotcha', gMito: 'Mito Gotcha', gSpin: 'Spin for {n}', gWon: 'You won', gPoints: '10 Capsule Points', gSlot: 'Slot {n}', gHint: 'Each spin gives a slot car (V1 gift box) or 10 Capsule Points. Open the box in the game.',
-      err3: { no_runner: 'Character not found.', already_friend: 'Already a friend.', msg_blocked: 'That character blocked you.', no_item: 'Item not found.', coupon_taken: 'That coupon was already received.', shop_price: 'That price no longer exists.', no_cc: 'Not enough CC.', gotcha_off: "This server has no Gotcha." },
+      err3: { crew_amount: 'Type an amount (Mito: 100 or more).', crew_2016: 'That is a 2016 crew feature (its table is not on this server).', crew_not_researched: 'The crew has not researched that yet.', crew_contrib: 'Not enough contribution points.', crew_text: 'Type the message.', crew_research_bad: 'That research cannot be started.', crew_research_busy: 'Another research is in progress.', crew_research_level: 'The team level is too low for that.', crew_research_tech: 'Finish the research before it first.', crew_research_points: 'Not enough research points.', no_cc: 'Not enough CC.', no_mito: 'Not enough Mito.', crew_name: 'Type the crew name.', crew_in_one: 'That character is already in a crew.', crew_level: 'Level 20 is needed to create a crew.', crew_name_used: 'That crew name already exists.', crew_none: 'The crew no longer exists.', crew_closing: 'That crew is closing.', crew_full: 'The crew is full (100 members).', crew_kicked: 'Kicked less than 24 h ago: cannot join yet.', crew_account: 'Another character of this account is already in a crew.', crew_master_leave: 'The leader cannot leave: hand over the leadership or close the crew.', crew_not_master: 'Only the leader can do that.', crew_master_level: 'The new leader must be level 20.', no_runner: 'Character not found.', already_friend: 'Already a friend.', msg_blocked: 'That character blocked you.', no_item: 'Item not found.', coupon_taken: 'That coupon was already received.', shop_price: 'That price no longer exists.', no_cc: 'Not enough CC.', gotcha_off: "This server has no Gotcha." },
     },
     ru: {
+      cwTabs: { info: 'О команде', members: 'Участники', welfare: 'Бонусы', lab: 'Исследования', contrib: 'Вклад', requests: 'Заявки' },
+      cwIntro: 'О команде (видно всем)', cwNews: 'Новости команды', cwNoNews: 'Пока ничего.', cwChannels: 'Захваченные каналы', cwNext: 'Следующий уровень: {n} EXP',
+      cwWelHead: ['', 'Опыт', 'Mito', 'Выпадение деталей'], cwWelRow: 'Уровень {n}', cwWelNow: 'Действует сейчас', cwWelHelp: '1% опыта участников идёт в опыт команды.',
+      cwLabList: 'Исследования (запускает лидер)', cwShop: 'Магазин команды', cwCost: 'Цена: {n} очков исследований', cwNeedLv: 'Уровень команды: {n}', cwTime: 'Время: {n} дн.',
+      cwDo: 'Исследовать', cwRunning: 'Идёт до {d}', cwDoneR: '✓ Изучено', cwBuy: 'Купить ({n} очков вклада)', cwShopEmpty: 'Здесь появятся завершённые исследования.',
+      cwMyContrib: 'Ваши очки вклада: {n}', cwRankHead: ['#', 'Имя', 'Отдано опыта', 'Очки вклада'], cwDonate: 'Внести', cwDonMito: 'Mito (1 очко исследований за 100)',
+      cwDonCoin: 'OMD Gold Mark / G Coin (1 очко за каждый)', cwDonHelp: '1 очко вклада за каждые 1000 отданного опыта. 1% вашего опыта идёт команде сам.', cwGot: '✓ +{n} очков исследований.',
+      cwNote: 'Записка команде', cwNoteSend: 'Отправить всем', cwNoteSent: '✓ Отправлено {n} участникам.', cwNotePh: 'Сообщение участникам (до 80 букв)',
+      cwSub: 'Команда персонажа, как её хранит сервер (та же, что в игре).', cwMaster: 'Лидер', cwMembers: 'Участники', cwRequests: 'Заявки', cwPoints: 'Очки', cwWins: 'Победы', cwRanking: 'Рейтинг', cwRp: 'Очки исследований', cwCreated: 'Создана',
+      cwLevel: 'Уровень команды', cwExp: 'Опыт команды', cwRanks: ['', 'Лидер', 'Заместитель', 'Участник'], cwJoined: 'Вступил', cwStatus: 'Статус', cwNoDesc: 'Нет описания.', cwDesc: 'Описание', cwSaveDesc: 'Сохранить описание',
+      cwLeave: 'Покинуть команду', cwClose: 'Закрыть команду', cwReopen: 'Отменить закрытие', cwClosing: 'Команда закрывается: исчезнет {d}.', cwPromote: 'Сделать заместителем', cwDemote: 'Сделать участником', cwHand: 'Передать лидерство', cwKick: 'Исключить',
+      cwPick: 'Выберите участника в списке.', cwAccept: 'Принять', cwReject: 'Отклонить', cwNoReq: 'Нет заявок.', cwNone: 'Без команды', cwNoneSub: 'Этот персонаж ещё не в команде.', cwNew: 'Название новой команды',
+      cwCreate: 'Создать команду', cwRules: 'Создание: уровень {l} и выше и {f} Mito. Чтобы вступить, подайте заявку в игре (лидер одобряет).', cwJoin: 'Вступить (GM)', cwCrews: 'Команды сервера', cwNoCrews: 'На сервере ещё нет команд.',
+      cwLeaveQ: 'Покинуть команду {n}?', cwKickQ: 'Исключить {n} из команды? Вступить снова можно через 24 ч.', cwHandQ: 'Передать лидерство {n}? Вы станете заместителем.', cwCloseQ: 'Закрыть команду {n}? Она исчезнет через 7 дней (можно отменить).',
+      cwDone: '✓ Готово ({n}).', cwMasterOnly: 'Это может изменить только лидер.',
       mSubCom: 'Друзья, блокировки и сообщения (Communication Zone).', mSubRank: 'Рейтинг месяца и команд.', mSubCp: 'Купоны на машины: выполните условие и обменяйте у дилера.',
       mSubLic: 'Лицензии персонажа и деньги владения за месяц.', mSubSk: 'Изученные книги производства и уровень производства.', mSubShop: 'Визуальные и тюнинг-предметы для выбранной машины.', mSubGot: 'Капсулы с машинами за CC или Mito.',
       cFriends: 'Список друзей', cAdd: 'Добавить', cDel: 'Удалить', cBlocks: 'Чёрный список', cBlock: 'Заблокировать', cUnblock: 'Разблокировать', cInbox: 'Входящие', cSaved: 'Сохранённые', cNew: 'Новое сообщение',
@@ -65,7 +110,7 @@
       cpMinutes: 'мин.', cpTimes: 'раз', cpPrice: 'Цена покупки', cpReqT: 'Условие', cpReqLine: '{r} ({n} {u})', cpLevel: 'Нужный уровень', cpLvl: 'Ур. ({n}) и выше', cpSpeed: 'Скорость', cpAccel: 'Ускор.', cpDura: 'Прочн.', cpBoost: 'Буст', cpReqLong: ['Победы в Battle Zone', 'Доставки', 'Выигранные погони', 'Комбо', 'Время вождения', 'Количество дрифтов', 'Skill Pass', 'Прыжки', 'Время по встречной', 'Пройденные режимы', 'Выполненный квест'],
       cpReq: ['Battle Zone', 'Delivery', 'Chase', 'Combo', 'Driving Time', 'Drift', 'Skill Pass', 'Jump', 'Reckless', 'GameMode', 'Quest'], cpNeed: '[ Условие ]', cpNow: '[ Сейчас ]', cpNot: 'Ещё не выполнено', cpReady: '★ Купон готов: обменяйте у дилера.', cpTaken: '✓ Купон уже получен.',
       cpCoupon: '★ Купон', cpHelp: '1. Получите купон, выполнив условие. 2. Обменяйте у дилера в Battledome.', cpGive: 'Выдать купон (GM)', cpGiven: '✓ Купон {n} в инвентаре.', cpMin: 'мин',
-      lMoney: 'Деньги владения лицензиями:', lCount: '{n} из {m} лицензий', lHas: '✓ Есть эта лицензия', lHasnt: 'Нет этой лицензии', lEffect: 'Эффект', lCond: 'Как получить', lGive: 'Выдать лицензию (GM)', lTake: 'Забрать лицензию (GM)', lHelp: 'Деньги владения обнуляются 1-го числа; сумма зависит от лицензий персонажа.',
+      lMoney: 'Деньги владения лицензиями:', lCount: '{n} из {m} лицензий', lHas: '✓ Есть эта лицензия', lHasnt: 'Нет этой лицензии', lEffect: 'Эффект', lCond: 'Как получить', lProg: '{n} из {m}', lGive: 'Выдать лицензию (GM)', lTake: 'Забрать лицензию (GM)', lHelp: 'Деньги владения обнуляются 1-го числа; сумма зависит от лицензий персонажа.',
       skLevel: 'Уровень производства', skGroups: { low: 'Низкий навык', med: 'Средний навык', high: 'Высокий навык', 'very high': 'Максимальный навык', level: 'Навык уровня' }, skHelp: 'Уровень растёт с опытом изготовления предметов по книгам.',
       skLearned: '✓ Изучено', skNot: 'Не изучено', skReq: 'Уровень производства {n}', skMats: 'Материалы', skMakes: 'Создаёт', skLearn: 'Обучить (GM)', skForget: 'Забыть (GM)',
       dsFull: 'Только машина (во всё окно)', dsScene: 'Сменить фон: магазин / гараж', dsHomeHint: 'Выберите Визуал, Тюнинг или Прочее, чтобы увидеть предметы для этой машины.', dsSelList: 'Выбор', dsBuyAll: 'Купить надетые предметы', dsDefault: 'Сброс', dsCategory: 'Категория', dsPurchase: 'Купить', dsCheckout: 'Оформить покупку', dsPeriod: 'Срок', dsDays: '{n} дн.', dsForever: 'Навсегда', dsTotal: 'Итого:', dsSubs: { AERO: 'Аэро', AERO_ADV: 'Аэро', BOOSTER: 'Бустер', TIREWHEEL: 'Шины / колёса', AEROWING: 'Аэрокрыло', BOOSTERWING: 'Бустер-крыло', 'Air Duct': 'Воздухозаборник', TIRE: 'Шины', GLOSSTIRE: 'Глянцевые шины', SPOILER: 'Спойлер', CARREMODELING: 'Модификация', PAINT: 'Краска', PAINTHIGHGLOSS: 'Краска', UNDERNEON: 'Неон', WINDOWTINTING: 'Тонировка', DECAL: 'Наклейка', NUMBERPLATE: 'Номер', SOUND: 'Звук', STICKERLICENSE: 'Стикер' }, ctlTitle: 'Машина', ctlLeft: 'Левый поворотник', ctlRight: 'Правый поворотник', ctlHazard: 'Аварийка', ctlBrake: 'Стоп-сигнал', ctlHead: 'Фары', ctlSteer: 'Повернуть колёса (до 65°; двойной щелчок — прямо)', ctlFold: 'Показать / скрыть управление', ctlAuto: 'Вращать само',
@@ -74,7 +119,7 @@
       shStats: ['Скорость', 'Ускорение', 'Удар', 'Буст'], shGrade: 'Характеристики машины (V1-V9)',
       gSelCC: 'Выбрать CC', gSelMito: 'Выбрать Mito', gMyCC: 'Мои CC', gMyMito: 'Мои Mito', gCostCC: 'Цена CC Gotcha (x1)', gCostMito: 'Цена Mito Gotcha (x1)', gChances: 'Шанс:', gCongrats: 'Поздравляем, вы выиграли:', gBoxNote: 'Коробка с машиной в инвентаре. Откройте её, и машина займёт место в гараже.', gPointsNote: 'Capsule Points в инвентаре.',
       gTitle: 'DRIFTCITY GOTCHA', gCC: 'CC Gotcha', gMito: 'Mito Gotcha', gSpin: 'Крутить для {n}', gWon: 'Вы выиграли', gPoints: '10 Capsule Points', gSlot: 'Слот {n}', gHint: 'Каждая прокрутка даёт машину из слотов (подарочная коробка V1) или 10 Capsule Points. Откройте коробку в игре.',
-      err3: { no_runner: 'Персонаж не найден.', already_friend: 'Уже в друзьях.', msg_blocked: 'Этот персонаж вас заблокировал.', no_item: 'Предмет не найден.', coupon_taken: 'Этот купон уже получен.', shop_price: 'Такой цены больше нет.', no_cc: 'Не хватает CC.', gotcha_off: 'На этом сервере нет Gotcha.' },
+      err3: { crew_amount: 'Введите сумму (Mito: от 100).', crew_2016: 'Это функция команды клиента 2016 (таблицы нет на сервере).', crew_not_researched: 'Команда это ещё не исследовала.', crew_contrib: 'Недостаточно очков вклада.', crew_text: 'Введите сообщение.', crew_research_bad: 'Это исследование нельзя начать.', crew_research_busy: 'Уже идёт другое исследование.', crew_research_level: 'Уровень команды слишком низкий.', crew_research_tech: 'Сначала завершите предыдущее исследование.', crew_research_points: 'Недостаточно очков исследований.', no_cc: 'Недостаточно CC.', no_mito: 'Недостаточно Mito.', crew_name: 'Введите название команды.', crew_in_one: 'Этот персонаж уже в команде.', crew_level: 'Для создания команды нужен 20 уровень.', crew_name_used: 'Такое название уже есть.', crew_none: 'Команды больше нет.', crew_closing: 'Эта команда закрывается.', crew_full: 'Команда заполнена (100 участников).', crew_kicked: 'Исключён менее 24 ч назад: пока нельзя вступить.', crew_account: 'Другой персонаж этого аккаунта уже в команде.', crew_master_leave: 'Лидер не может уйти: передайте лидерство или закройте команду.', crew_not_master: 'Это может сделать только лидер.', crew_master_level: 'Новому лидеру нужен 20 уровень.', no_runner: 'Персонаж не найден.', already_friend: 'Уже в друзьях.', msg_blocked: 'Этот персонаж вас заблокировал.', no_item: 'Предмет не найден.', coupon_taken: 'Этот купон уже получен.', shop_price: 'Такой цены больше нет.', no_cc: 'Не хватает CC.', gotcha_off: 'На этом сервере нет Gotcha.' },
     },
   };
   for (const l of Object.keys(X)) {
@@ -159,6 +204,136 @@ MORE_PAGES.community = async (ctx) => {
     try { await moreApi(ctx, 'msg_send', { name, text }); ctx.msg = okMsg(t('cSent', { n: name })); ctx.view = 'inbox'; } catch (e) { ctx.msg = badMsg(e); }
     ctx.redraw();
   };
+};
+
+// ---------------------------------------------------------------- Crew (the character's Crew button)
+MORE_PAGES.crew = async (ctx) => {
+  const d = await moreLoad(ctx, 'crew');
+  const cw = d && d.crew;
+  const isMaster = !!(cw && d.rank === 1);
+  const done = (r, fallback) => { ctx.msg = okMsg(t('cwDone', { n: (r && r.name) || fallback || '' })); };
+  const act = async (cmd, args, ask) => {
+    if (ask && !confirm(ask)) return;
+    try { const r = await moreApi(ctx, cmd, args); done(r); } catch (e) { ctx.msg = badMsg(e); }
+    ctx.redraw();
+  };
+  if (!cw) {
+    const crews = d ? d.crews : [];
+    ctx.frame(`<div class="mcrew"><div class="cwside"><div class="cwcard">
+        <div class="cwname"><div class="cwmark">?</div><div><b>${esc(T.cwNone)}</b><span>${esc(T.cwNoneSub)}</span></div></div>
+        <div class="cwnew"><input id="cwName" maxlength="12" placeholder="${esc(T.cwNew)}"></div>
+        <button class="btn pri" id="cwCreate" ${d && d.can_create ? '' : 'disabled'}>${esc(T.cwCreate)}</button>
+        <div class="cwrules">${esc(t('cwRules', { l: d ? d.create_level : 20, f: N(d ? d.create_fee : 10000) }))}</div></div></div>
+      <div class="mmain"><table class="mt"><thead><tr><th>${esc(T.cwCrews)}</th><th>${esc(T.cwMaster)}</th><th>${esc(T.cwMembers)}</th><th>${esc(T.cwPoints)}</th><th>${esc(T.cwWins)}</th>${ctx.gm ? '<th></th>' : ''}</tr></thead>
+        <tbody>${crews.length ? crews.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.master)}</td><td>${x.members}</td><td>${N(x.points)}</td><td>${N(x.wins)}</td>
+          ${ctx.gm ? `<td style="text-align:right"><button class="btn sm" data-join="${x.tid}">${esc(T.cwJoin)}</button></td>` : ''}</tr>`).join('')
+          : `<tr><td colspan="6" class="muted">${esc(T.cwNoCrews)}</td></tr>`}</tbody></table>
+        <div class="mfoot">${ctx.msg || ''}</div></div></div>`, T.cwSub);
+    ctx.msg = '';
+    $('#cwCreate').onclick = () => act('crew_create', { name: $('#cwName').value.trim() });
+    $$('[data-join]').forEach((b) => b.onclick = () => act('crew_join', { tid: Number(b.dataset.join) }));
+    return;
+  }
+  ctx.tab = ctx.tab || 'info';
+  const members = d.members || [], reqs = d.requests || [];
+  const sel = members.find((m) => m.cid === ctx.pickCid);
+  const lv = cw.level || 0;
+  const desc = cw.intro || cw.desc || '';
+  const research = d.research || [], welfare = d.welfare || [];
+  const own = (d.channels || '').split('').filter((c) => c === '1').length;
+  const nextPct = d.next_exp ? Math.min(100, Math.round(cw.exp * 100 / d.next_exp)) : 100;
+  // the research items' own pictures (game.nui item icons), loaded once
+  const pics = research.map((r) => 'item:' + r.item.toLowerCase()).filter((k) => !ICONS.has(k));
+  if (pics.length && !ctx.picsAsked) { ctx.picsAsked = true; loadIcons(pics).then(() => { if (ctx.tab === 'lab') ctx.redraw(); }); }
+  const side = `<div class="cwside"><div class="cwcard">
+      <div class="cwname"><div class="cwmark">${crewMarkSrc(cw.mark_img) ? `<img src="${crewMarkSrc(cw.mark_img)}" alt="">` : esc(cw.name.slice(0, 2).toUpperCase())}</div><div><b>${esc(cw.name)}</b><span>${esc(T.cwMaster)}: ${esc(cw.master)}</span></div></div>
+      <div class="cwlv">${esc(T.cwLevel)} <b>${lv}</b><span class="cwbar"><i style="width:${nextPct}%"></i></span><span>${N(cw.exp)} EXP</span></div>
+      ${d.next_exp ? `<div class="muted small">${esc(t('cwNext', { n: N(d.next_exp) }))}</div>` : ''}
+      <div class="cwstats"><div>${esc(T.cwRanking)}<b>${cw.ranking ? '#' + cw.ranking : '0'}</b></div><div>${esc(T.cwMembers)}<b>${cw.count} / ${cw.max}</b></div>
+        <div>${esc(T.cwWins)}<b>${N(cw.wins)}</b></div><div>${esc(T.cwPoints)}<b>${N(cw.points)}</b></div>
+        <div>${esc(T.cwRp)}<b>${N(cw.rpoints)}</b></div><div>${esc(T.cwChannels)}<b>${own}</b></div></div>
+      ${cw.state === 'C' ? `<div class="cwwarn">${esc(t('cwClosing', { d: cw.closes }))}</div>` : ''}
+      <div class="cwacts"><button class="btn" id="cwNoteB">${esc(T.cwNote)}</button>
+        ${ctx.note ? `<textarea id="cwNoteT" rows="2" maxlength="80" placeholder="${esc(T.cwNotePh)}" style="width:100%;box-sizing:border-box"></textarea><button class="btn sm pri" id="cwNoteS">${esc(T.cwNoteSend)}</button>` : ''}
+        ${isMaster ? (cw.state === 'C' ? `<button class="btn" id="cwReopen">${esc(T.cwReopen)}</button>` : `<button class="btn danger" id="cwClose">${esc(T.cwClose)}</button>`)
+        : `<button class="btn danger" id="cwLeave">${esc(T.cwLeave)}</button>`}</div></div></div>`;
+  let main;
+  const tab = ctx.tab;
+  if (tab === 'info') {
+    const news = d.news || [];
+    main = `<div class="cwbox"><div class="cwbh">${esc(T.cwIntro)}${isMaster ? `<button class="btn sm" id="cwSave">${esc(T.cwSaveDesc)}</button>` : ''}</div>
+        ${isMaster ? `<textarea id="cwDesc" rows="5" maxlength="255">${esc(desc)}</textarea>` : `<div class="cwdesc${desc ? '' : ' empty'}">${esc(desc || T.cwNoDesc)}</div>`}</div>
+      <div class="cwbox"><div class="cwbh">${esc(T.cwNews)}</div>
+        <div class="cwnews">${news.length ? news.map((x) => `<div><span class="muted">${esc(x.time)}</span> ${esc(x.text)}</div>`).join('') : `<div class="muted">${esc(T.cwNoNews)}</div>`}</div></div>`;
+  } else if (tab === 'members') {
+    main = `<table class="mt"><thead><tr><th style="width:110px"></th><th>${esc(T.cNameCol)}</th><th>${esc(T.cLevel)}</th><th>${esc(T.cwJoined)}</th><th>${esc(T.cwStatus)}</th></tr></thead>
+      <tbody>${members.map((m) => `<tr data-mc="${m.cid}"${m.cid === ctx.pickCid ? ' class="on"' : ''} style="cursor:pointer"><td><span class="cwrank r${m.rank}">${esc(T.cwRanks[m.rank] || '')}</span></td>
+        <td><b>${esc(m.name)}</b>${m.cid === ctx.cid ? ' <i class="muted">★</i>' : ''}</td><td>${m.level}</td><td>${esc(m.joined)}</td>
+        <td>${m.online ? `<span class="ok">${esc(T.cOnline)}</span>` : `<span class="muted">${esc(T.cOffline)}</span>`}</td></tr>`).join('')}</tbody></table>
+      ${isMaster ? `<div class="inl" style="gap:8px;padding-top:10px">${sel && sel.cid !== ctx.cid ? `<b>${esc(sel.name)}</b><span class="grow"></span>
+          ${sel.rank === 2 ? `<button class="btn sm" data-rk="3">${esc(T.cwDemote)}</button>` : `<button class="btn sm" data-rk="2">${esc(T.cwPromote)}</button>`}
+          <button class="btn sm" id="cwHand">${esc(T.cwHand)}</button><button class="btn danger sm" id="cwKick">${esc(T.cwKick)}</button>`
+        : `<span class="muted small">${esc(T.cwPick)}</span>`}</div>` : ''}`;
+  } else if (tab === 'welfare') {
+    const pct = (v) => (v == null ? '+' : v ? `${v}%` : '0%');
+    const cur = welfare.find((w) => w.level === lv) || { exp: 0, mito: 0, parts: 0 };
+    main = `<table class="mt cwwel"><thead><tr>${T.cwWelHead.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+      ${welfare.map((w) => `<tr${w.level === lv ? ' class="on"' : ''}><td>${esc(t('cwWelRow', { n: w.level }))}</td><td>${pct(w.exp)}</td><td>${pct(w.mito)}</td><td>${pct(w.parts)}</td></tr>`).join('')}
+      <tr class="cwnow"><td>${esc(T.cwWelNow)}</td><td>${pct(cur.exp)}</td><td>${pct(cur.mito)}</td><td>${pct(cur.parts)}</td></tr></tbody></table>
+      <div class="muted small" style="padding-top:8px">${esc(T.cwWelHelp)}</div>`;
+  } else if (tab === 'lab') {
+    const card = (r, shop) => `<div class="cwr ${r.state}"><div class="cwri">${itemPic(r.item, '')}</div><div class="cwrt"><b>${esc(r.desc)}</b>
+        ${shop ? '' : `<span>${esc(t('cwCost', { n: N(r.point) }))}</span><span>${esc(t('cwNeedLv', { n: r.level }))}</span><span>${esc(t('cwTime', { n: Math.round(r.seconds / 86400) }))}</span>`}
+        ${shop ? `<button class="btn sm pri" data-buy="${esc(r.id)}">${esc(t('cwBuy', { n: N(r.price) }))}</button>`
+          : r.state === 'done' ? `<i class="ok">${esc(T.cwDoneR)}</i>` : r.state === 'running' ? `<i class="muted">${esc(t('cwRunning', { d: r.ends }))}</i>`
+          : isMaster ? `<button class="btn sm" data-res="${esc(r.id)}">${esc(T.cwDo)}</button>` : ''}</div></div>`;
+    const done = research.filter((r) => r.state === 'done');
+    main = `<div class="cwbox"><div class="cwbh">${esc(T.cwLabList)}</div><div class="cwgrid">${research.map((r) => card(r, false)).join('')}</div></div>
+      <div class="cwbox"><div class="cwbh">${esc(T.cwShop)} <span class="muted small">${esc(t('cwMyContrib', { n: N(d.my_contrib) }))}</span></div>
+        ${done.length ? `<div class="cwgrid">${done.map((r) => card(r, true)).join('')}</div>` : `<div class="muted small">${esc(T.cwShopEmpty)}</div>`}</div>`;
+  } else if (tab === 'contrib') {
+    const list = d.contrib || [];
+    main = `<div class="cwbox"><div class="cwbh">${esc(T.cwDonate)} <span class="muted small">${esc(t('cwMyContrib', { n: N(d.my_contrib) }))}</span></div>
+        <div class="cwdon"><label>${esc(T.cwDonMito)}<input type="number" id="cwDM" min="100" step="100" value="0"></label><button class="btn sm pri" data-don="mito">${esc(T.cwDonate)}</button></div>
+        <div class="cwdon"><label>${esc(T.cwDonCoin)}<input type="number" id="cwDC" min="1" value="0"></label><button class="btn sm pri" data-don="coin">${esc(T.cwDonate)}</button></div>
+        <div class="muted small">${esc(T.cwDonHelp)}</div></div>
+      <table class="mt"><thead><tr>${T.cwRankHead.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+        <tbody>${list.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${esc(x.name)}</td><td>${N(x.exp)}</td><td>${N(x.points)}</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    main = reqs.length ? `<table class="mt"><thead><tr><th>${esc(T.cNameCol)}</th><th>${esc(T.cLevel)}</th><th>${esc(T.cDate)}</th><th></th></tr></thead>
+      <tbody>${reqs.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.level}</td><td>${esc(r.date)}</td><td style="text-align:right">
+        ${isMaster ? `<button class="btn sm pri" data-acc="${r.cid}">${esc(T.cwAccept)}</button> <button class="btn sm" data-rej="${r.cid}">${esc(T.cwReject)}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="soonbox"><span>${esc(T.cwNoReq)}</span></div>`;
+  }
+  const tabs = ['info', 'members', 'welfare', 'lab', 'contrib', 'requests'];
+  const count = { members: members.length, requests: reqs.length };
+  ctx.frame(`<div class="mcrew">${side}<div class="mmain">
+      <div class="mtabs">${tabs.map((k) => `<button class="mtab${tab === k ? ' on' : ''}" data-tab="${k}">${esc(T.cwTabs[k])}${count[k] != null ? ` (${count[k]})` : ''}</button>`).join('')}</div>
+      <div class="cwmain">${main}</div><div class="mfoot">${ctx.msg || ''}</div></div></div>`, T.cwSub);
+  ctx.msg = '';
+  $$('[data-tab]').forEach((b) => b.onclick = () => { ctx.tab = b.dataset.tab; ctx.redraw(); });
+  $$('[data-mc]').forEach((r) => r.onclick = () => { ctx.pickCid = Number(r.dataset.mc); ctx.redraw(); });
+  if ($('#cwSave')) $('#cwSave').onclick = () => act('crew_desc', { text: $('#cwDesc').value });
+  if ($('#cwLeave')) $('#cwLeave').onclick = () => act('crew_leave', {}, t('cwLeaveQ', { n: cw.name }));
+  if ($('#cwClose')) $('#cwClose').onclick = () => act('crew_close', {}, t('cwCloseQ', { n: cw.name }));
+  if ($('#cwReopen')) $('#cwReopen').onclick = () => act('crew_reopen', {});
+  $('#cwNoteB').onclick = () => { ctx.note = !ctx.note; ctx.redraw(); };
+  if ($('#cwNoteS')) $('#cwNoteS').onclick = async () => {
+    try { const r = await moreApi(ctx, 'crew_note', { text: $('#cwNoteT').value }); ctx.msg = okMsg(t('cwNoteSent', { n: r.name })); ctx.note = false; } catch (e) { ctx.msg = badMsg(e); }
+    ctx.redraw();
+  };
+  $$('[data-rk]').forEach((b) => b.onclick = () => act('crew_rank', { who: sel.cid, rank: Number(b.dataset.rk) }));
+  if ($('#cwHand')) $('#cwHand').onclick = () => act('crew_master', { who: sel.cid }, t('cwHandQ', { n: sel.name }));
+  if ($('#cwKick')) $('#cwKick').onclick = () => { const who = sel.cid; ctx.pickCid = null; act('crew_kick', { who }, t('cwKickQ', { n: sel.name })); };
+  $$('[data-acc]').forEach((b) => b.onclick = () => act('crew_accept', { who: Number(b.dataset.acc) }));
+  $$('[data-rej]').forEach((b) => b.onclick = () => act('crew_reject', { who: Number(b.dataset.rej) }));
+  $$('[data-res]').forEach((b) => b.onclick = () => act('crew_research', { rid: b.dataset.res }));
+  $$('[data-buy]').forEach((b) => b.onclick = () => act('crew_buy', { rid: b.dataset.buy }));
+  $$('[data-don]').forEach((b) => b.onclick = async () => {
+    const kind = b.dataset.don, amount = Number((kind === 'mito' ? $('#cwDM') : $('#cwDC')).value || 0);
+    try { const r = await moreApi(ctx, 'crew_donate', { kind, amount }); ctx.msg = okMsg(t('cwGot', { n: N(r.gained) })); } catch (e) { ctx.msg = badMsg(e); }
+    ctx.redraw();
+  });
 };
 
 // ---------------------------------------------------------------- Ranking
@@ -256,6 +431,27 @@ MORE_PAGES.license = async (ctx) => {
   if (!ctx.sel && lics[0]) ctx.sel = lics[0].id;
   const sel = lics.find((l) => l.id === ctx.sel);
   const cond = (s) => String(s || '').replace(/%d%%/g, 'X%').replace(/%d/g, 'X').replace(/%%/g, '%');
+  // progress (user 2026-12-07: "falta ter um progresso, se fiz tal lugar, o nome fica verde"): the server's value of each
+  // condition (control licprog), in the order of the "[n] ..." lines; a line done is green with its count
+  const prog = (d && d.progress) || null;
+  const progOf = (l) => {
+    const p = prog && prog[l.id];
+    if (!p) return null;
+    const met = p.c.filter(([target, v]) => v >= target).length;
+    return { c: p.c, met, done: l.held || (p.any ? met > 0 : met === p.c.length) };
+  };
+  const condLines = (l) => {
+    // one line a condition (License.xlt GainConditionText; 64 of 66 match): "%d" shows the value, else "(v/target)"
+    const lines = String(l.cond || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const p = progOf(l), ok = p && lines.length === p.c.length;
+    return lines.map((x, k) => {
+      if (!ok) return `<div class="${l.held ? 'ok' : ''}">${esc(cond(x))}</div>`;
+      const [target, v] = p.c[k], done = l.held || v >= target, shown = N(Math.min(v, Math.max(target, v)));
+      const has = /%d/.test(x);
+      const text = x.replace(/%d%%/g, shown + '%').replace(/%d/g, shown).replace(/%%/g, '%');
+      return `<div class="${done ? 'ok lc-done' : ''}">${done ? '✓ ' : ''}${esc(text)}${has ? '' : ` <span class="muted">(${N(Math.min(v, target))}/${N(target)})</span>`}</div>`;
+    }).join('');
+  };
   ctx.frame(`<div class="lictop"><span class="muted">${esc(T.lMoney)}</span><b class="licm">${N(d && d.money)}</b><span class="muted">Mito</span><span class="grow"></span>
       <span class="muted small">${esc(t('lCount', { n: lics.filter((l) => l.held).length, m: lics.length }))}</span></div>
     <div class="mlic"><div class="licrows">${grades.map((g) => `<div class="licrow"><div class="licg">${N(g)}</div><div class="licts">${lics.filter((l) => l.grade === g).map((l) => `
@@ -263,7 +459,8 @@ MORE_PAGES.license = async (ctx) => {
     <div class="licside">${sel ? `<div class="lichd">${itemPic(sel.icon, 'licbig')}<h3>${esc(sel.name)}</h3></div><div class="small ${sel.held ? 'ok' : 'muted'}"><b>${esc(sel.held ? T.lHas : T.lHasnt)}</b></div>
       <div class="licscroll" tabindex="0"><p>${esc(sel.info)}</p>
       <div class="muted small">${esc(T.lEffect)}</div><div class="ok small pre">${esc(sel.effect)}</div>
-      <div class="muted small">${esc(T.lCond)}</div><div class="small pre">${esc(cond(sel.cond))}</div></div>` : '<span class="grow"></span>'}
+      <div class="muted small">${esc(T.lCond)}${progOf(sel) ? ` <span class="${progOf(sel).done ? 'ok' : ''}">· ${esc(t('lProg', { n: progOf(sel).met, m: progOf(sel).c.length }))}</span>` : ''}</div>
+      <div class="small lconds">${condLines(sel)}</div></div>` : '<span class="grow"></span>'}
       <div class="mfoot">${ctx.msg || ''}</div>
       ${ctx.gm && sel ? `<button class="btn gmb" id="licSet">${esc(sel.held ? T.lTake : T.lGive)}</button>` : ''}<div class="muted small">${esc(T.lHelp)}</div></div></div>`, T.mSubLic);
   ctx.msg = '';

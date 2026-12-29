@@ -1,0 +1,1297 @@
+{
+ "_note": "openDC bots (game/bots.py): the profiles and crews of the Enhanced Rice offline bots (Rice/res/bots.default.json, Bots.cs ClassicSeeds). Edit freely; `python -m tools.bots create` makes the missing ones, `delete` removes them all.",
+ "version": "0.1 beta",
+ "rev": 1,
+ "_version": "The bots mod version shown in the launcher (Mods) and its rev: raise rev when bots or crews are added, so the launcher offers the update (it makes the missing ones).",
+ "crews": [
+  {
+   "name": "Rookies",
+   "desc": "Crew para iniciantes. Todos sao bem-vindos!",
+   "min_level": 1,
+   "mark": 1
+  },
+  {
+   "name": "KoiFlow",
+   "desc": "Drift e amizade em Koinonia.",
+   "min_level": 10,
+   "mark": 2
+  },
+  {
+   "name": "NightRiders",
+   "desc": "Corridas a noite em Moon Palace.",
+   "min_level": 20,
+   "mark": 3
+  },
+  {
+   "name": "MitoKings",
+   "desc": "Comerciantes do leilao. Compramos e vendemos de tudo.",
+   "min_level": 30,
+   "mark": 4
+  },
+  {
+   "name": "CrasGhosts",
+   "desc": "Cacadores de HUV de Cras.",
+   "min_level": 45,
+   "mark": 5
+  },
+  {
+   "name": "OrosLegends",
+   "desc": "So os melhores. Nivel 70+.",
+   "min_level": 70,
+   "mark": 6
+  }
+ ],
+ "bots": [
+  {
+   "name": "Yume_R",
+   "level": 6,
+   "car": 31,
+   "color": 30635835,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Yuki99",
+   "level": 15,
+   "car": 8,
+   "color": 20067035,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Zero_X",
+   "level": 9,
+   "car": 82,
+   "color": 20313285,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Mika07",
+   "level": 12,
+   "car": 58,
+   "color": 24089053,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": "Rookies"
+  },
+  {
+   "name": "BoltJr",
+   "level": 14,
+   "car": 8,
+   "color": 21995715,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Sakura07",
+   "level": 4,
+   "car": 28,
+   "color": 26304042,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Hiro21",
+   "level": 4,
+   "car": 56,
+   "color": 18722941,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Daisuke",
+   "level": 19,
+   "car": 58,
+   "color": 28134364,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Nitrous99",
+   "level": 11,
+   "car": 6,
+   "color": 33107687,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": "Rookies"
+  },
+  {
+   "name": "Riku",
+   "level": 14,
+   "car": 8,
+   "color": 17015455,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "SpeedFreak",
+   "level": 30,
+   "car": 37,
+   "color": 30805342,
+   "avatar": 4,
+   "personality": "amigavel",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Neko_X",
+   "level": 32,
+   "car": 33,
+   "color": 23402132,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Sora_R",
+   "level": 21,
+   "car": 61,
+   "color": 30477545,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "HiroJr",
+   "level": 26,
+   "car": 9,
+   "color": 24418638,
+   "avatar": 3,
+   "personality": "amigavel",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "MitoHunter_X",
+   "level": 33,
+   "car": 33,
+   "color": 28794488,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Aoi07",
+   "level": 35,
+   "car": 33,
+   "color": 19508138,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Ash_DC",
+   "level": 25,
+   "car": 9,
+   "color": 22980741,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Taro_X",
+   "level": 40,
+   "car": 13,
+   "color": 20425527,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Ash77",
+   "level": 49,
+   "car": 87,
+   "color": 22947451,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Yuki",
+   "level": 30,
+   "car": 96,
+   "color": 19054196,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "DukeJr",
+   "level": 38,
+   "car": 10,
+   "color": 26768342,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Kenji07",
+   "level": 46,
+   "car": 14,
+   "color": 19803802,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Juno_DC",
+   "level": 26,
+   "car": 59,
+   "color": 28923122,
+   "avatar": 4,
+   "personality": "amigavel",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Kazuya_R",
+   "level": 26,
+   "car": 9,
+   "color": 17817904,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Kenji",
+   "level": 46,
+   "car": 13,
+   "color": 30890200,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": "NightRiders"
+  },
+  {
+   "name": "Shiro99",
+   "level": 54,
+   "car": 69,
+   "color": 31036844,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Neko21",
+   "level": 54,
+   "car": 42,
+   "color": 20486994,
+   "avatar": 4,
+   "personality": "amigavel",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Ace",
+   "level": 36,
+   "car": 37,
+   "color": 17867947,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Sakura21",
+   "level": 31,
+   "car": 96,
+   "color": 22619815,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Jinx_X",
+   "level": 50,
+   "car": 47,
+   "color": 18578557,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "TakumiJr",
+   "level": 60,
+   "car": 70,
+   "color": 24894818,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "JinxGT",
+   "level": 58,
+   "car": 41,
+   "color": 21268223,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Rex_DC",
+   "level": 65,
+   "car": 18,
+   "color": 25748414,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Juno",
+   "level": 68,
+   "car": 18,
+   "color": 27343234,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Blaze_DC",
+   "level": 73,
+   "car": 52,
+   "color": 26045986,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "MitoHunter99",
+   "level": 76,
+   "car": 76,
+   "color": 33522592,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Lynx99",
+   "level": 55,
+   "car": 41,
+   "color": 32314166,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Blaze77",
+   "level": 68,
+   "car": 70,
+   "color": 20945221,
+   "avatar": 3,
+   "personality": "amigavel",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Shiro07",
+   "level": 67,
+   "car": 20,
+   "color": 22132090,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "TakumiGT",
+   "level": 77,
+   "car": 25,
+   "color": 26389006,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Hikari99",
+   "level": 97,
+   "car": 15,
+   "color": 18482128,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Kenji_DC",
+   "level": 77,
+   "car": 27,
+   "color": 17128637,
+   "avatar": 3,
+   "personality": "amigavel",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "YumeGT",
+   "level": 93,
+   "car": 45,
+   "color": 29354676,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Echo77",
+   "level": 96,
+   "car": 38,
+   "color": 22230614,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Nova",
+   "level": 89,
+   "car": 22,
+   "color": 24809209,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Ryuji77",
+   "level": 6,
+   "car": 82,
+   "color": 31567903,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Comet",
+   "level": 34,
+   "car": 35,
+   "color": 29193740,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Ash21",
+   "level": 28,
+   "car": 59,
+   "color": 17505377,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "DriftKing99",
+   "level": 53,
+   "car": 47,
+   "color": 24174716,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Ryuji07",
+   "level": 71,
+   "car": 22,
+   "color": 17530049,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Luna",
+   "level": 50,
+   "car": 47,
+   "color": 28687000,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Yume_DC",
+   "level": 10,
+   "car": 8,
+   "color": 33298245,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Takumi",
+   "level": 54,
+   "car": 46,
+   "color": 22342314,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Tetsu",
+   "level": 44,
+   "car": 11,
+   "color": 17606013,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Kaito21",
+   "level": 60,
+   "car": 20,
+   "color": 33285433,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Juno77",
+   "level": 27,
+   "car": 7,
+   "color": 27508749,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "SpeedFreak_R",
+   "level": 21,
+   "car": 59,
+   "color": 24741252,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "Mamba",
+   "level": 3,
+   "car": 3,
+   "color": 29789296,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Yuki77",
+   "level": 62,
+   "car": 18,
+   "color": 32220313,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Ace07",
+   "level": 75,
+   "car": 52,
+   "color": 26022326,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Marsteh",
+   "level": 99,
+   "car": 422,
+   "color": 17829904,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Brunizin.X",
+   "level": 99,
+   "car": 280,
+   "color": 17829904,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Rodinha",
+   "level": 2,
+   "car": 28,
+   "color": 26883644,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Chispa",
+   "level": 1,
+   "car": 56,
+   "color": 23912928,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Turbinho_RJ",
+   "level": 2,
+   "car": 56,
+   "color": 29323174,
+   "avatar": 2,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Pingo01",
+   "level": 2,
+   "car": 56,
+   "color": 29920791,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Zuum_SP",
+   "level": 3,
+   "car": 1,
+   "color": 17036165,
+   "avatar": 4,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "OrvalhoJr",
+   "level": 3,
+   "car": 79,
+   "color": 27695875,
+   "avatar": 1,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Pneu01",
+   "level": 5,
+   "car": 56,
+   "color": 22255844,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Volante_RJ",
+   "level": 3,
+   "car": 3,
+   "color": 24136678,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Novato02",
+   "level": 4,
+   "car": 79,
+   "color": 30338610,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Calota",
+   "level": 5,
+   "car": 81,
+   "color": 25599023,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "Marcha01",
+   "level": 5,
+   "car": 81,
+   "color": 18987404,
+   "avatar": 2,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Zuum02",
+   "level": 4,
+   "car": 81,
+   "color": 29752399,
+   "avatar": 3,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "Pingo_SP",
+   "level": 4,
+   "car": 56,
+   "color": 28723121,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Cometa_BR",
+   "level": 4,
+   "car": 3,
+   "color": 21577537,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Turbinho_BR",
+   "level": 5,
+   "car": 28,
+   "color": 25494311,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Novato01",
+   "level": 3,
+   "car": 1,
+   "color": 28267850,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Turbinho02",
+   "level": 2,
+   "car": 28,
+   "color": 26480072,
+   "avatar": 4,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Rodinha_RJ",
+   "level": 3,
+   "car": 81,
+   "color": 20048941,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "Rodinha_SP",
+   "level": 5,
+   "car": 81,
+   "color": 23887955,
+   "avatar": 2,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Ligeiro_SP",
+   "level": 3,
+   "car": 1,
+   "color": 19793647,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "CabeloDeWiFi",
+   "level": 92,
+   "car": 1,
+   "color": 28653501,
+   "avatar": 7,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "CtrlAltPerde",
+   "level": 1,
+   "car": 162,
+   "color": 31790726,
+   "avatar": 8,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "PãoDeQueijo",
+   "level": 84,
+   "car": 1,
+   "color": 21182068,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "MorreuSemLer",
+   "level": 59,
+   "car": 1,
+   "color": 30568732,
+   "avatar": 7,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "EoPixNada?",
+   "level": 1,
+   "car": 3,
+   "color": 24931267,
+   "avatar": 8,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Avestruzinho",
+   "level": 1,
+   "car": 56,
+   "color": 26234571,
+   "avatar": 8,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "InimigoDoFim",
+   "level": 78,
+   "car": 1,
+   "color": 20240664,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "MonaSemSobra",
+   "level": 84,
+   "car": 1,
+   "color": 32394521,
+   "avatar": 8,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "CapiRaivosa",
+   "level": 1,
+   "car": 29,
+   "color": 30398059,
+   "avatar": 6,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "DeuBora",
+   "level": 57,
+   "car": 1,
+   "color": 24198739,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "JulioDoGrau",
+   "level": 1,
+   "car": 29,
+   "color": 23052482,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "PadeiroTempl",
+   "level": 1,
+   "car": 1,
+   "color": 24413140,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "SaboFrancis",
+   "level": 1,
+   "car": 56,
+   "color": 28057937,
+   "avatar": 8,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "BetoFurada",
+   "level": 1,
+   "car": 79,
+   "color": 20582857,
+   "avatar": 5,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "CaniveteGalo",
+   "level": 77,
+   "car": 1,
+   "color": 28059241,
+   "avatar": 7,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Discosauro",
+   "level": 60,
+   "car": 1,
+   "color": 25567423,
+   "avatar": 2,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "MestreCuscuz",
+   "level": 1,
+   "car": 94,
+   "color": 27685404,
+   "avatar": 6,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Cavalo Frito",
+   "level": 1,
+   "car": 29,
+   "color": 22312841,
+   "avatar": 3,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "GeladeiraInv",
+   "level": 1,
+   "car": 80,
+   "color": 25560423,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "CebolaToxica",
+   "level": 86,
+   "car": 1,
+   "color": 23539496,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "LiquidLigado",
+   "level": 99,
+   "car": 1,
+   "color": 27594476,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "PinguimFrio",
+   "level": 84,
+   "car": 1,
+   "color": 31851912,
+   "avatar": 7,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "ChineloGanso",
+   "level": 1,
+   "car": 28,
+   "color": 23271535,
+   "avatar": 8,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "AimBotless",
+   "level": 1,
+   "car": 162,
+   "color": 21669058,
+   "avatar": 8,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "ZeroMiss",
+   "level": 1,
+   "car": 79,
+   "color": 30207523,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "LadeiraBaixo",
+   "level": 1,
+   "car": 81,
+   "color": 22386651,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "Piada Infame",
+   "level": 86,
+   "car": 1,
+   "color": 28371335,
+   "avatar": 4,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "OCaraDoLag",
+   "level": 87,
+   "car": 1,
+   "color": 21340735,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "FreeKill",
+   "level": 94,
+   "car": 1,
+   "color": 17856533,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "ErreiMoleque",
+   "level": 1,
+   "car": 94,
+   "color": 21486451,
+   "avatar": 5,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "PesoMorto",
+   "level": 51,
+   "car": 1,
+   "color": 23748964,
+   "avatar": 4,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "ProcrastiPro",
+   "level": 70,
+   "car": 1,
+   "color": 18906690,
+   "avatar": 6,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "ReiDoRespawn",
+   "level": 89,
+   "car": 1,
+   "color": 27340720,
+   "avatar": 8,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "SacoPancada",
+   "level": 94,
+   "car": 1,
+   "color": 31579912,
+   "avatar": 5,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "VoltaPLobby",
+   "level": 1,
+   "car": 56,
+   "color": 32731842,
+   "avatar": 5,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "BeijaOChao",
+   "level": 69,
+   "car": 1,
+   "color": 29041912,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "NemViQuemFoi",
+   "level": 63,
+   "car": 1,
+   "color": 26252469,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "Previsivel",
+   "level": 1,
+   "car": 1,
+   "color": 18951345,
+   "avatar": 3,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "GasteiOFlash",
+   "level": 1,
+   "car": 162,
+   "color": 23286979,
+   "avatar": 3,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "ChoraNoChat",
+   "level": 85,
+   "car": 1,
+   "color": 17319512,
+   "avatar": 1,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "FoiSemQuerer",
+   "level": 1,
+   "car": 79,
+   "color": 24876409,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": ""
+  },
+  {
+   "name": "InstaKillMe",
+   "level": 1,
+   "car": 79,
+   "color": 17480434,
+   "avatar": 1,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "TurboPamonha",
+   "level": 12,
+   "car": 18,
+   "color": 32889838,
+   "avatar": 6,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Ze Embreagem",
+   "level": 27,
+   "car": 20,
+   "color": 29261678,
+   "avatar": 6,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "NitroDaVo",
+   "level": 48,
+   "car": 61,
+   "color": 28107316,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "Rasga Asfalto",
+   "level": 64,
+   "car": 46,
+   "color": 27918138,
+   "avatar": 2,
+   "personality": "comerciante",
+   "crew": "KoiFlow"
+  },
+  {
+   "name": "CurvaFechada",
+   "level": 35,
+   "car": 69,
+   "color": 20460306,
+   "avatar": 7,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "PneuCareca",
+   "level": 8,
+   "car": 45,
+   "color": 30529766,
+   "avatar": 2,
+   "personality": "amigavel",
+   "crew": ""
+  },
+  {
+   "name": "FreioDeMao",
+   "level": 41,
+   "car": 8,
+   "color": 31270004,
+   "avatar": 8,
+   "personality": "calado",
+   "crew": "OrosLegends"
+  },
+  {
+   "name": "Kombi Veloz",
+   "level": 19,
+   "car": 35,
+   "color": 18854701,
+   "avatar": 6,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "TanqueVazio",
+   "level": 3,
+   "car": 7,
+   "color": 24060004,
+   "avatar": 2,
+   "personality": "calado",
+   "crew": "Rookies"
+  },
+  {
+   "name": "DriftMineiro",
+   "level": 72,
+   "car": 14,
+   "color": 32158322,
+   "avatar": 6,
+   "personality": "comerciante",
+   "crew": ""
+  },
+  {
+   "name": "Marcha Re",
+   "level": 15,
+   "car": 76,
+   "color": 33507926,
+   "avatar": 7,
+   "personality": "competitivo",
+   "crew": ""
+  },
+  {
+   "name": "Ventania77",
+   "level": 58,
+   "car": 20,
+   "color": 17338570,
+   "avatar": 1,
+   "personality": "amigavel",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "LuzDeFreio",
+   "level": 83,
+   "car": 14,
+   "color": 24132794,
+   "avatar": 2,
+   "personality": "competitivo",
+   "crew": "CrasGhosts"
+  },
+  {
+   "name": "Paralama",
+   "level": 23,
+   "car": 79,
+   "color": 31306114,
+   "avatar": 8,
+   "personality": "competitivo",
+   "crew": "MitoKings"
+  },
+  {
+   "name": "Pedal Pesado",
+   "level": 91,
+   "car": 56,
+   "color": 21835593,
+   "avatar": 3,
+   "personality": "competitivo",
+   "crew": "KoiFlow"
+  }
+ ]
+}

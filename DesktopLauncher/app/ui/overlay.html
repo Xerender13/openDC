@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>openDC bots</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 13px 'Segoe UI', system-ui, sans-serif; color: #E8ECF2; user-select: none; }
+  button { font: inherit; }
+  #tab { position: absolute; left: 0; top: 0; width: 34px; height: 96px; border-radius: 0 10px 10px 0; cursor: pointer; touch-action: none;
+         background: rgba(17, 21, 27, .92); border: 1px solid #FF8A2B; border-left: 0; color: #FF9A45; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 0 7px; box-sizing: border-box; }
+  #tab:hover, #tab:focus-visible { background: rgba(40, 26, 12, .96); outline: none; }
+  #tab.drag { cursor: grabbing; }
+  #tab .n { font-size: 11px; font-weight: 700; color: #fff; min-height: 13px; }
+  #tab .grip { display: flex; gap: 3px; } #tab .grip i { width: 3px; height: 3px; border-radius: 50%; background: #8B95A5; }
+  #wrap { display: none; } body.open #wrap { display: block; } body.open #tab { display: none; }
+  #panel { position: absolute; left: 0; top: 0; width: 300px; display: flex; flex-direction: column; border-radius: 0 12px 12px 0; background: rgba(13, 16, 21, .95);
+           border: 1px solid #FF8A2B; border-left: 0; box-sizing: border-box; }
+  .head { height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; border-bottom: 1px solid #2A313C; }
+  .head b { flex: 1; font-size: 14px; color: #FF9A45; letter-spacing: .3px; }
+  .x { width: 40px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #8B95A5; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .x:hover, .x:focus-visible { background: #1C222C; color: #fff; outline: none; }
+  .list { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .bot { height: 58px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 8px; border-radius: 8px; border: 1px solid #2A313C; background: #0A0C10; }
+  .bot.on { border-color: #FF8A2B; }
+  .face { width: 40px; height: 40px; border-radius: 8px; background: #161B23; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .face img { width: 100%; height: 100%; object-fit: cover; } .face svg { width: 26px; height: 26px; fill: #3A4350; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .info .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .info b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info .sub { font-size: 12px; color: #9AA4B2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info.busy { align-items: center; text-align: center; } .info.busy .sub { color: #FF9A45; }
+  /* the booster under the level (user 2026-12-13): as the Simular's bar, small; green full, blue filling (striped
+     while used up), orange while on */
+  .nbw { display: flex; align-items: center; gap: 6px; max-width: 200px; }
+  .nb { display: block; flex: 1 1 auto; height: 4px; max-width: 150px; border-radius: 2px; background: #1C222C; overflow: hidden; }
+  .mph { flex: none; min-width: 44px; font-style: normal; font-size: 11px; font-weight: 600; color: #FFC58A; font-variant-numeric: tabular-nums; }
+  .nb i { display: block; height: 100%; width: 0; border-radius: 2px; background: #2E8BFF; }
+  .nb.ready i { background: #3DDC84; }
+  .nb.refill i { background: #2E8BFF; }
+  .nb.charge i { background: repeating-linear-gradient(45deg, #2E6CC2 0 4px, #24508F 4px 8px); }
+  .nb.on i { background: linear-gradient(90deg, #FF4D2E, #FF9A2B, #FFE08A); }
+  .tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #1C222C; color: #B6BFCC; }
+  .more { width: 40px; height: 40px; flex-shrink: 0; border: 1px solid #2A313C; border-radius: 8px; background: #161B23; color: #FF9A45; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .more:hover, .more:focus-visible, .more[aria-expanded="true"] { border-color: #FF8A2B; outline: none; }
+  .dots i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%; background: currentColor; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  .none { padding: 12px; color: #9AA4B2; font-size: 12px; line-height: 1.5; }
+  .menu { position: absolute; padding: 6px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A313C; background: rgba(13, 16, 21, .97); display: flex; flex-direction: column; gap: 2px; }
+  .menu[hidden] { display: none; }
+  #farm { left: 794px; width: 250px; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+  #farm > * { flex-shrink: 0; }
+  #farm::-webkit-scrollbar { width: 6px; } #farm::-webkit-scrollbar-thumb { background: #3A4250; border-radius: 3px; }
+  #farm .fl { display: flex; flex-direction: column; gap: 3px; padding: 2px 10px; font-size: 11px; color: #9AA4B2; }
+  #farm select { height: 32px; border-radius: 6px; border: 1px solid #2A313C; background: #0A0C10; color: #E8ECF2; padding: 0 6px; font: inherit; font-size: 12px; }
+  #farm select:focus-visible { outline: 2px solid #FF8A2B; }
+  #farm .fsep { height: 1px; background: #2A313C; margin: 4px 6px; } #farm .fnote { padding: 2px 10px; font-size: 11px; color: #9AA4B2; }
+  #farm .fseg { display: flex; gap: 6px; margin: 2px 10px 4px; }
+  #farm .fs { flex: 1; height: 30px; border: 1px solid #2A313C; border-radius: 8px; background: transparent; color: #B4BCC8; font-weight: 600; cursor: pointer; }
+  #farm .fs.on { border-color: #FF8A2B; background: #2A1A0C; color: #FFC58A; }
+  #farm .rooms { margin: 2px 10px 4px; padding: 6px 8px; border: 1px solid #2A313C; border-radius: 8px; background: #0A0C10; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; flex-shrink: 0; }
+  #farm .rcap { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9AA4B2; }
+  #farm .rlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  #farm .ropt { width: 100%; display: grid; grid-template-columns: 1fr auto; column-gap: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid transparent; background: #151A22; color: #E8ECF2; text-align: left; font: inherit; cursor: pointer; }
+  #farm .ropt:hover { border-color: #3A4250; } #farm .ropt.on { border-color: #FF8A2B; background: #2A1A0C; }
+  #farm .ropt:focus-visible { outline: 2px solid #FF8A2B; outline-offset: 1px; } #farm .ropt.off:not(.on) { opacity: .6; }
+  #farm .rn { font-weight: 700; font-size: 12px; color: #E8ECF2; } #farm .rx { font-weight: 700; font-size: 12px; color: #FFC58A; }
+  #farm .rr { grid-column: 1 / -1; font-size: 11px; color: #9AA4B2; }
+  #farm .yin { color: #3DDC84; font-weight: 600; } #farm .yout { color: #FF6B6B; font-weight: 600; }
+  #farm .rnote { font-size: 11px; color: #9AA4B2; line-height: 1.35; }
+  #farm .go { margin: 4px 10px 6px; height: 38px; border: 0; border-radius: 8px; background: #FF8A2B; color: #1A0F05; font-weight: 700; cursor: pointer; }
+  #farm .go:focus-visible { outline: 2px solid #fff; }
+  .sub.farm { color: #3DDC84 !important; display: flex; align-items: center; gap: 6px; }
+  .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3DDC84; flex-shrink: 0; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .more.stop { color: #FF8A8A; }
+  #menu { left: 308px; width: 220px; } #sub { left: 536px; width: 250px; } #fmenu { left: 308px; top: 0; width: 240px; }
+  .x[hidden] { display: none; } .fbtn { color: #FF9A45; } .fbtn[aria-expanded="true"] { background: #1C222C; }
+  .fo { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #E8ECF2; text-align: left; cursor: pointer; }
+  .fo:hover, .fo:focus-visible { background: #1A130C; outline: none; } .fo.cur { border-color: #FF8A2B; }
+  .fo svg { flex-shrink: 0; background: #0A0C10; border-radius: 6px; } .fo b { display: block; font-size: 13px; } .fo small { font-size: 11px; color: #9AA4B2; }
+  .mi { min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #E8ECF2; text-align: left; cursor: pointer; }
+  .mi:hover, .mi:focus-visible, .mi.on { background: #1A130C; outline: none; }
+  .mi .k { width: 14px; font-weight: 700; color: #8B95A5; } .mi .l { flex: 1; } .mi .r { font-size: 11px; color: #8B95A5; }
+  .mi.red { color: #FF8A8A; }
+  .mi[aria-disabled="true"] { color: #8B95A5; cursor: default; background: transparent; }
+  .mi.two { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 10px; border: 1px solid transparent; }
+  .mi.two.cur { border-color: #FF8A2B; } .mi.two small { font-size: 11px; color: #9AA4B2; line-height: 1.4; }
+  .cap { padding: 6px 10px; font-size: 11px; font-weight: 700; letter-spacing: .6px; color: #9AA4B2; }
+  .msg { padding: 6px 10px; font-size: 11px; color: #FF8A8A; line-height: 1.4; }
+</style>
+</head>
+<body>
+<button id="tab" aria-label="Bots"><span class="n" id="count"></span>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+  <span class="grip" aria-hidden="true"><i></i><i></i><i></i></span></button>
+<div id="wrap">
+  <div id="panel" role="dialog" aria-label="Bots">
+    <div class="head"><b id="title">Bots da party</b>
+      <button class="x fbtn" id="form" aria-haspopup="menu" aria-expanded="false" aria-label="Formação"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l3 5H9z"/><circle cx="7" cy="14" r="2.3"/><circle cx="17" cy="14" r="2.3"/><circle cx="12" cy="20" r="2.3"/></svg></button>
+      <button class="x" id="close" aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="menu" id="sub" role="menu" hidden></div>
+  <div class="menu" id="fmenu" role="menu" hidden></div>
+  <div class="menu" id="farm" role="dialog" aria-label="Farmar" hidden></div>
+</div>
+<script src="dds.js"></script>
+<script src="botstatus.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>
